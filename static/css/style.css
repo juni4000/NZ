@@ -1,0 +1,504 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #333;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    padding: 40px;
+    min-height: 80vh;
+}
+
+header {
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #eee;
+}
+
+.header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.header-content > div:first-child {
+    flex: 1;
+}
+
+header h1 {
+    font-size: 2em;
+    color: #667eea;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: #666;
+    font-size: 1.1em;
+}
+
+.header-controls {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-toggle {
+    padding: 10px 20px;
+    background: white;
+    border: 2px solid #667eea;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: all 0.3s;
+    color: #667eea;
+    font-weight: 600;
+}
+
+.btn-toggle:hover {
+    background: #667eea;
+    color: white;
+}
+
+.btn-toggle .lang-label,
+.btn-toggle .theme-icon {
+    display: inline-block;
+}
+
+/* Navigation */
+nav {
+    margin-bottom: 30px;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+#breadcrumb {
+    color: #666;
+    font-size: 0.95em;
+}
+
+/* Search Box */
+.search-box {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 30px;
+}
+
+#search-input {
+    flex: 1;
+    padding: 15px 20px;
+    font-size: 1.1em;
+    border: 2px solid #ddd;
+    border-radius: 10px;
+    transition: border-color 0.3s;
+}
+
+#search-input:focus {
+    outline: none;
+    border-color: #667eea;
+}
+
+/* Buttons */
+.btn-primary {
+    padding: 15px 30px;
+    font-size: 1.1em;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: transform 0.2s;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+}
+
+.btn-back {
+    padding: 10px 20px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1em;
+    font-weight: 600;
+    transition: background 0.3s;
+}
+
+.btn-back:hover {
+    background: #5568d3;
+}
+
+.btn-nav {
+    padding: 10px 20px;
+    background: #f0f0f0;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.btn-nav:hover {
+    background: #e0e0e0;
+}
+
+.btn-nav:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Search Results */
+.results-container {
+    margin-bottom: 40px;
+}
+
+.result-item {
+    padding: 20px;
+    margin-bottom: 15px;
+    background: #f8f9fa;
+    border-left: 4px solid #667eea;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.result-item:hover {
+    background: #e9ecef;
+    transform: translateX(5px);
+}
+
+.result-reference {
+    font-weight: 600;
+    color: #667eea;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.result-relevance {
+    font-size: 0.85em;
+    color: #999;
+    background: white;
+    padding: 4px 10px;
+    border-radius: 20px;
+}
+
+.result-text {
+    color: #333;
+    line-height: 1.6;
+}
+
+/* Books Grid */
+.books-section {
+    margin-top: 50px;
+}
+
+.books-section h2 {
+    color: #667eea;
+    margin-bottom: 20px;
+}
+
+.books-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.book-item {
+    padding: 20px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.3s;
+    text-align: center;
+}
+
+.book-item:hover {
+    transform: translateY(-5px);
+}
+
+.book-name {
+    font-weight: 600;
+    font-size: 1.1em;
+    margin-bottom: 5px;
+}
+
+.book-chapters {
+    font-size: 0.9em;
+    opacity: 0.9;
+}
+
+/* Chapter View */
+.chapter-header {
+    margin-bottom: 30px;
+}
+
+.chapter-header h2 {
+    color: #667eea;
+    margin-bottom: 20px;
+}
+
+.chapter-nav {
+    display: flex;
+    gap: 10px;
+}
+
+.chapter-content {
+    line-height: 1.8;
+}
+
+.verse {
+    margin-bottom: 15px;
+    padding: 10px;
+    border-radius: 8px;
+    transition: background 0.3s;
+}
+
+.verse:hover {
+    background: #f8f9fa;
+}
+
+.verse-number {
+    display: inline-block;
+    min-width: 40px;
+    font-weight: 600;
+    color: #667eea;
+    margin-right: 10px;
+}
+
+.verse-text {
+    display: inline;
+    color: #333;
+}
+
+.bible-ref {
+    color: #667eea;
+    text-decoration: underline;
+    cursor: pointer;
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+.bible-ref:hover {
+    color: #5568d3;
+    text-decoration: none;
+}
+
+.cross-refs {
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border-left: 3px solid #667eea;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+.cross-refs-label {
+    font-weight: 600;
+    color: #667eea;
+    margin-right: 8px;
+}
+
+.cross-ref-link {
+    color: #667eea;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.cross-ref-link:hover {
+    color: #5568d3;
+    text-decoration: underline;
+}
+
+/* Loading State */
+.loading {
+    text-align: center;
+    padding: 40px;
+    color: #666;
+}
+
+/* Dark Mode */
+body.dark-mode {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+
+body.dark-mode .container {
+    background: #0f1419;
+    color: #f5e6c8;
+}
+
+body.dark-mode header h1 {
+    color: #ffd98e;
+}
+
+body.dark-mode .subtitle {
+    color: #d4c5a9;
+}
+
+body.dark-mode header {
+    border-bottom-color: #333;
+}
+
+body.dark-mode .btn-toggle {
+    background: #1a1a2e;
+    border-color: #8b9eff;
+    color: #8b9eff;
+}
+
+body.dark-mode .btn-toggle:hover {
+    background: #8b9eff;
+    color: white;
+}
+
+body.dark-mode #search-input {
+    background: #1a1a2e;
+    color: #f5e6c8;
+    border-color: #333;
+}
+
+body.dark-mode nav {
+    background: #1a1a2e;
+}
+
+body.dark-mode .result-item {
+    background: rgba(26, 26, 46, 0.5);
+    border-left-color: #ffd98e;
+}
+
+body.dark-mode .result-item:hover {
+    background: rgba(37, 42, 53, 0.6);
+}
+
+body.dark-mode .result-reference {
+    color: #ffd98e;
+}
+
+body.dark-mode .result-relevance {
+    background: #0f1419;
+    color: #d4c5a9;
+}
+
+body.dark-mode .result-text {
+    color: #f5e6c8;
+}
+
+body.dark-mode .book-item {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+
+body.dark-mode .verse:hover {
+    background: rgba(26, 26, 46, 0.3);
+}
+
+body.dark-mode .verse-number {
+    color: #ffd98e;
+}
+
+body.dark-mode .verse-text {
+    color: #f5e6c8;
+}
+
+body.dark-mode .btn-nav {
+    background: #1a1a2e;
+    border-color: #333;
+    color: #f5e6c8;
+}
+
+body.dark-mode .btn-nav:hover {
+    background: #252a35;
+}
+
+body.dark-mode .btn-back {
+    background: #ffd98e;
+    color: #1a1a2e;
+}
+
+body.dark-mode .btn-back:hover {
+    background: #e6c275;
+}
+
+body.dark-mode .chapter-header h2 {
+    color: #ffd98e;
+}
+
+body.dark-mode #breadcrumb {
+    color: #d4c5a9;
+}
+
+body.dark-mode .bible-ref {
+    color: #ffd98e;
+}
+
+body.dark-mode .bible-ref:hover {
+    color: #ffeba3;
+}
+
+body.dark-mode .cross-refs {
+    background: rgba(26, 26, 46, 0.4);
+    border-left-color: #ffd98e;
+}
+
+body.dark-mode .cross-refs-label {
+    color: #ffd98e;
+}
+
+body.dark-mode .cross-ref-link {
+    color: #ffd98e;
+}
+
+body.dark-mode .cross-ref-link:hover {
+    color: #ffeba3;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .container {
+        padding: 20px;
+    }
+
+    header h1 {
+        font-size: 1.5em;
+    }
+
+    .header-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .header-controls {
+        justify-content: center;
+    }
+
+    .search-box {
+        flex-direction: column;
+    }
+
+    .books-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    .chapter-nav {
+        flex-direction: column;
+    }
+}

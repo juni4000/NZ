@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Поиск по Новому Завету</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="header-content">
+                <div>
+                    <h1>📖 Новый Завет / New Testament</h1>
+                    <p class="subtitle">Семантический поиск и просмотр текстов</p>
+                </div>
+                <div class="header-controls">
+                    <button id="lang-toggle" class="btn-toggle" title="Switch Language">
+                        <span class="lang-label">🌐 RU</span>
+                    </button>
+                    <button id="theme-toggle" class="btn-toggle" title="Toggle Dark Mode">
+                        <span class="theme-icon">🌙</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav id="nav-breadcrumb" style="display: none;">
+            <button id="back-btn" class="btn-back">← Back</button>
+            <span id="breadcrumb"></span>
+        </nav>
+
+        <!-- Main View: Search -->
+        <div id="search-view">
+            <div class="search-box">
+                <input
+                    type="text"
+                    id="search-input"
+                    placeholder="Введите запрос (например: 'любовь к ближнему', 'вера и надежда'...)"
+                    autofocus
+                >
+                <button id="search-btn" class="btn-primary">🔍 Поиск</button>
+            </div>
+
+            <div id="search-results" class="results-container"></div>
+
+            <!-- Books List -->
+            <div class="books-section">
+                <h2>Книги Нового Завета</h2>
+                <div id="books-list" class="books-grid"></div>
+            </div>
+        </div>
+
+        <!-- Chapter View -->
+        <div id="chapter-view" style="display: none;">
+            <div class="chapter-header">
+                <h2 id="chapter-title"></h2>
+                <div class="chapter-nav">
+                    <button id="prev-chapter" class="btn-nav">← Предыдущая глава</button>
+                    <button id="next-chapter" class="btn-nav">Следующая глава →</button>
+                </div>
+            </div>
+            <div id="chapter-content" class="chapter-content"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
