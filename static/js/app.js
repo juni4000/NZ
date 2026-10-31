@@ -274,7 +274,7 @@ async function loadBooks() {
                 <div class="book-name">${book.name_ru || book.name}</div>
                 <div class="book-chapters">${book.chapters} глав${getChapterWord(book.chapters)}</div>
             `;
-            bookEl.addEventListener('click', () => showChapterSelector(book));
+            bookEl.addEventListener('click', () => showChapterSelector(book, bookEl));
             booksList.appendChild(bookEl);
         });
     } catch (error) {
@@ -282,11 +282,34 @@ async function loadBooks() {
     }
 }
 
-// Show chapter selector (for now, just open chapter 1)
-async function showChapterSelector(book) {
-    // For simplicity, open chapter 1
-    // In future, could show a chapter grid
-    await openChapter(book.name, 1);
+// Show chapter selector: expand the book card into a grid of chapter numbers
+function showChapterSelector(book, bookEl) {
+    if (book.chapters === 1) {
+        openChapter(book.name, 1);
+        return;
+    }
+
+    const wasOpen = bookEl.classList.contains('expanded');
+    booksList.querySelectorAll('.book-item.expanded').forEach(el => {
+        el.classList.remove('expanded');
+        el.querySelector('.chapter-grid')?.remove();
+    });
+    if (wasOpen) return;
+
+    const grid = document.createElement('div');
+    grid.className = 'chapter-grid';
+    for (let c = 1; c <= book.chapters; c++) {
+        const btn = document.createElement('button');
+        btn.className = 'chapter-num';
+        btn.textContent = c;
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openChapter(book.name, c);
+        });
+        grid.appendChild(btn);
+    }
+    bookEl.classList.add('expanded');
+    bookEl.appendChild(grid);
 }
 
 // Perform search
