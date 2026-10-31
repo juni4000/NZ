@@ -2,18 +2,19 @@
 let currentView = 'search';
 let currentBook = null;
 let currentChapter = null;
+let currentVerse = null;
 let totalChapters = 0;
 let history = [];
 let currentLanguage = 'ru';  // Default language
 let isDarkMode = false;  // Default theme
+let showCrossRefs = true;  // Show cross-references by default
 let currentRequest = null;  // Track current fetch request
 
 // DOM Elements
 const searchView = document.getElementById('search-view');
 const chapterView = document.getElementById('chapter-view');
-const navBreadcrumb = document.getElementById('nav-breadcrumb');
-const breadcrumb = document.getElementById('breadcrumb');
 const backBtn = document.getElementById('back-btn');
+const historyBreadcrumbs = document.getElementById('history-breadcrumbs');
 const searchInput = document.getElementById('search-input');
 const searchBtn = document.getElementById('search-btn');
 const searchResults = document.getElementById('search-results');
@@ -22,6 +23,7 @@ const chapterTitle = document.getElementById('chapter-title');
 const chapterContent = document.getElementById('chapter-content');
 const prevChapterBtn = document.getElementById('prev-chapter');
 const nextChapterBtn = document.getElementById('next-chapter');
+const refsToggle = document.getElementById('refs-toggle');
 const langToggle = document.getElementById('lang-toggle');
 const themeToggle = document.getElementById('theme-toggle');
 
@@ -32,12 +34,15 @@ function init() {
     // Load saved preferences
     const savedLang = localStorage.getItem('language') || 'ru';
     const savedTheme = localStorage.getItem('theme') || 'light';
+    const savedShowRefs = localStorage.getItem('showCrossRefs');
 
     currentLanguage = savedLang;
     isDarkMode = savedTheme === 'dark';
+    showCrossRefs = savedShowRefs !== 'false'; // Default to true
 
     updateLanguageUI();
     updateThemeUI();
+    updateRefsUI();
 
     loadBooks();
 
@@ -49,6 +54,7 @@ function init() {
     backBtn.addEventListener('click', goBack);
     prevChapterBtn.addEventListener('click', () => navigateChapter(-1));
     nextChapterBtn.addEventListener('click', () => navigateChapter(1));
+    refsToggle.addEventListener('click', toggleCrossRefs);
     langToggle.addEventListener('click', toggleLanguage);
     themeToggle.addEventListener('click', toggleTheme);
 }
@@ -99,6 +105,153 @@ function updateThemeUI() {
     } else {
         document.body.classList.remove('dark-mode');
         icon.textContent = '🌙';
+    }
+}
+
+// Toggle cross-references
+function toggleCrossRefs() {
+    showCrossRefs = !showCrossRefs;
+    localStorage.setItem('showCrossRefs', showCrossRefs);
+    updateRefsUI();
+}
+
+function updateRefsUI() {
+    const icon = refsToggle.querySelector('.refs-icon');
+    if (showCrossRefs) {
+        icon.textContent = '🔗';
+        refsToggle.style.opacity = '1';
+        document.body.classList.remove('hide-cross-refs');
+    } else {
+        icon.textContent = '🔗';
+        refsToggle.style.opacity = '0.5';
+        document.body.classList.add('hide-cross-refs');
+    }
+}
+
+// Update toolbar breadcrumbs
+function updateToolbarBreadcrumbs() {
+    historyBreadcrumbs.innerHTML = '';
+
+    // Show/hide back button
+    if (history.length > 0) {
+        backBtn.style.display = 'block';
+    } else {
+        backBtn.style.display = 'none';
+    }
+
+    // Show last 3 items in history + current
+    const displayHistory = history.slice(-3);
+
+    displayHistory.forEach((item, index) => {
+        if (item.view === 'chapter' && item.book && item.chapter) {
+            const breadcrumbItem = document.createElement('div');
+            breadcrumbItem.className = 'breadcrumb-item';
+
+            const ref = document.createElement('span');
+            ref.className = 'breadcrumb-ref';
+
+            // Build full reference with verse if available
+            let refText = item.book + ' ' + item.chapter;
+            if (item.verse) {
+                refText += ':' + item.verse;
+            }
+            ref.textContent = refText;
+            ref.addEventListener('click', () => goToHistoryItem(history.length - displayHistory.length + index));
+
+            breadcrumbItem.appendChild(ref);
+
+            // Add separator
+            const separator = document.createElement('span');
+            separator.className = 'breadcrumb-separator';
+            separator.textContent = '›';
+            breadcrumbItem.appendChild(separator);
+
+            historyBreadcrumbs.appendChild(breadcrumbItem);
+        }
+    });
+
+    // Add current location
+    if (currentView === 'chapter' && currentBook && currentChapter) {
+        const breadcrumbItem = document.createElement('div');
+        breadcrumbItem.className = 'breadcrumb-item';
+
+        const ref = document.createElement('span');
+        ref.className = 'breadcrumb-ref breadcrumb-current';
+
+        // Build full reference with verse if available
+        let refText = currentBook + ' ' + currentChapter;
+        if (currentVerse) {
+            refText += ':' + currentVerse;
+        }
+        ref.textContent = refText;
+
+        breadcrumbItem.appendChild(ref);
+        historyBreadcrumbs.appendChild(breadcrumbItem);
+    }
+
+    // Auto-scroll to show the latest (rightmost) breadcrumb
+    setTimeout(() => {
+        historyBreadcrumbs.scrollLeft = historyBreadcrumbs.scrollWidth;
+    }, 50);
+}
+
+// Get shortened book name for breadcrumbs
+function getShortBookName(bookName) {
+    const shortNames = {
+        'Matthew': 'Mt',
+        'Mark': 'Mk',
+        'Luke': 'Lk',
+        'John': 'Jn',
+        'Acts': 'Acts',
+        'Romans': 'Rom',
+        '1 Corinthians': '1Cor',
+        '2 Corinthians': '2Cor',
+        'Galatians': 'Gal',
+        'Ephesians': 'Eph',
+        'Philippians': 'Phil',
+        'Colossians': 'Col',
+        '1 Thessalonians': '1Th',
+        '2 Thessalonians': '2Th',
+        '1 Timothy': '1Tim',
+        '2 Timothy': '2Tim',
+        'Titus': 'Tit',
+        'Philemon': 'Phm',
+        'Hebrews': 'Heb',
+        'James': 'Jas',
+        '1 Peter': '1Pet',
+        '2 Peter': '2Pet',
+        '1 John': '1Jn',
+        '2 John': '2Jn',
+        '3 John': '3Jn',
+        'Jude': 'Jude',
+        'Revelation': 'Rev',
+        'Матфея': 'Мф',
+        'Марка': 'Мк',
+        'Луки': 'Лк',
+        'Иоанна': 'Ин',
+        'Деяния': 'Деян'
+    };
+
+    return shortNames[bookName] || bookName.substring(0, 4);
+}
+
+// Go to specific history item
+function goToHistoryItem(index) {
+    // Navigate back to that point in history
+    const targetState = history[index];
+
+    // Remove all history items after the target
+    history.splice(index + 1);
+
+    // Navigate to the target state
+    if (targetState && targetState.view === 'chapter') {
+        // Remove the target from history and navigate to it
+        history.pop();
+        currentView = targetState.view;
+        currentBook = targetState.book;
+        currentChapter = targetState.chapter;
+        currentVerse = targetState.verse || null;
+        openChapter(currentBook, currentChapter, currentVerse, targetState.scrollPosition);
     }
 }
 
@@ -177,20 +330,27 @@ async function performSearch() {
 }
 
 // Open chapter
-async function openChapter(book, chapter, highlightVerse = null) {
+async function openChapter(book, chapter, highlightVerse = null, restoreScrollPosition = null) {
     // Cancel any pending request to prevent race conditions
     if (currentRequest) {
         currentRequest.abort();
     }
 
     // Save state to history only if different
-    if (currentBook !== book || currentChapter !== chapter) {
-        history.push({ view: currentView, book: currentBook, chapter: currentChapter });
+    if (currentBook !== book || currentChapter !== chapter || currentVerse !== highlightVerse) {
+        history.push({
+            view: currentView,
+            book: currentBook,
+            chapter: currentChapter,
+            verse: currentVerse,
+            scrollPosition: window.scrollY || window.pageYOffset
+        });
     }
 
     currentView = 'chapter';
     currentBook = book;
     currentChapter = chapter;
+    currentVerse = highlightVerse;
 
     try {
         currentRequest = new AbortController();
@@ -216,10 +376,11 @@ async function openChapter(book, chapter, highlightVerse = null) {
         // Update UI
         searchView.style.display = 'none';
         chapterView.style.display = 'block';
-        navBreadcrumb.style.display = 'flex';
         const bookRu = data.book_ru || book;
-        breadcrumb.textContent = `${bookRu} / Глава ${chapter}`;
         chapterTitle.textContent = `${bookRu} - Глава ${chapter}`;
+
+        // Update toolbar breadcrumbs
+        updateToolbarBreadcrumbs();
 
         // Update navigation buttons
         prevChapterBtn.disabled = chapter === 1;
@@ -281,7 +442,7 @@ async function openChapter(book, chapter, highlightVerse = null) {
             chapterContent.appendChild(verseEl);
         });
 
-        // Highlight and scroll to verse if specified
+        // Highlight and scroll to verse if specified, or restore scroll position
         if (highlightVerse) {
             setTimeout(() => {
                 const verseEl = document.getElementById(`verse-${highlightVerse}`);
@@ -292,6 +453,11 @@ async function openChapter(book, chapter, highlightVerse = null) {
                     verseEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     setTimeout(() => verseEl.style.background = '', 3000);
                 }
+            }, 100);
+        } else if (restoreScrollPosition !== null) {
+            // Restore previous scroll position when going back
+            setTimeout(() => {
+                window.scrollTo({ top: restoreScrollPosition, behavior: 'instant' });
             }, 100);
         }
     } catch (error) {
@@ -323,20 +489,31 @@ function goBack() {
         currentView = prevState.view;
         currentBook = prevState.book;
         currentChapter = prevState.chapter;
+        currentVerse = prevState.verse || null;
 
         if (currentView === 'search') {
             searchView.style.display = 'block';
             chapterView.style.display = 'none';
-            navBreadcrumb.style.display = 'none';
+            updateToolbarBreadcrumbs();
+            // Restore scroll position for search view
+            if (prevState.scrollPosition !== undefined) {
+                setTimeout(() => {
+                    window.scrollTo({ top: prevState.scrollPosition, behavior: 'instant' });
+                }, 50);
+            }
         } else if (currentView === 'chapter') {
-            openChapter(currentBook, currentChapter);
+            // Pass scroll position to restore when going back to a chapter
+            openChapter(currentBook, currentChapter, currentVerse, prevState.scrollPosition);
         }
     } else {
         // Go to search view
         currentView = 'search';
         searchView.style.display = 'block';
         chapterView.style.display = 'none';
-        navBreadcrumb.style.display = 'none';
+        currentBook = null;
+        currentChapter = null;
+        currentVerse = null;
+        updateToolbarBreadcrumbs();
     }
 }
 
