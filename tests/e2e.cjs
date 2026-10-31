@@ -14,6 +14,13 @@ async function newPage(opts = {}) {
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));
+    // Pages are pre-rendered: wait until the app has taken over, not just for markup.
+    if (opts.javaScriptEnabled !== false) {
+        for (const fn of ['goto', 'reload', 'goBack', 'goForward']) {
+            const orig = page[fn].bind(page);
+            page[fn] = async (...a) => { const r = await orig(...a); if ((fn === 'goto' || fn === 'reload') && r && r.status() < 400) await page.waitForSelector('html[data-ready="1"]'); return r; };
+        }
+    }
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource.*(net::ERR_INTERNET_DISCONNECTED|ERR_FAILED)/.test(m.text())) page.errors.push(m.text()); });
     return { ctx, page };
 }
@@ -249,10 +256,12 @@ const title = (p) => p.locator('.chapter-head h1').innerText();
         const { page, ctx } = await newPage();
         await page.goto(BASE + '/bible/malachi/4/');
         await page.waitForSelector('.verse');
+        const at = (p, h1) => page.waitForFunction(([p, h1]) => location.pathname === p
+            && document.querySelector('.chapter-head h1')?.textContent === h1, [p, h1]);
         await page.keyboard.press('ArrowRight');
-        await page.waitForFunction(() => location.pathname === '/bible/matthew/1/');
+        await at('/bible/matthew/1/', 'Евангелие от Матфея');
         await page.keyboard.press('ArrowLeft');
-        await page.waitForFunction(() => location.pathname === '/bible/malachi/4/');
+        await at('/bible/malachi/4/', 'Малахия');
         await page.goto(BASE + '/bible/acts/28/');
         await page.waitForSelector('.verse');
         await page.keyboard.press('ArrowRight');

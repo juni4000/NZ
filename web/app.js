@@ -151,6 +151,7 @@
         const idx = (history.state && history.state.idx) || 0;
         if (replace) history.replaceState({ idx }, '', url);
         else history.pushState({ idx: idx + 1 }, '', url);
+        closeSettings();
         render();
     }
 
@@ -211,7 +212,6 @@
         S.route = r;
         if (r.lang !== S.lang || !S.langApplied) { applyLang(r.lang); S.langApplied = true; }
         $('#back-btn').hidden = !((history.state && history.state.idx) > 0);
-        closeSettings();
         if (r.view === 'chapter') return renderChapter(r);
         if (r.view === 'notfound') {
             document.title = `${t('notFoundPage')} — ${t('site')}`;
@@ -664,7 +664,7 @@
         card.appendChild(grid);
     }
 
-    window.addEventListener('popstate', render);
+    window.addEventListener('popstate', () => { closeSettings(); render(); });
     window.addEventListener('hashchange', () => { if (S.route && S.route.view === 'chapter') { S.route = parseLocation(); highlightRange(S.route); } });
 
     $('#back-btn').addEventListener('click', () => history.back());
@@ -696,6 +696,7 @@
             history.replaceState({ idx: 0 }, '', langPrefix('en'));
         }
         await render();
+        document.documentElement.dataset.ready = '1'; // tests wait for this
         if ('serviceWorker' in navigator) navigator.serviceWorker.register(ROOT + 'sw.js', { scope: ROOT }).catch(() => {});
     })();
 })();

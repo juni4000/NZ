@@ -10,6 +10,7 @@ import json
 import random
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -25,11 +26,16 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def fetch(url, follow=True):
     opener = urllib.request.build_opener() if follow else urllib.request.build_opener(NoRedirect)
     req = urllib.request.Request(url, headers={"User-Agent": "bible-live-check"})
-    try:
-        with opener.open(req, timeout=30) as r:
-            return r.status, r.read().decode("utf-8", "replace"), r.headers
-    except urllib.error.HTTPError as e:
-        return e.code, "", e.headers
+    for attempt in range(3):  # transient DNS/TLS hiccups under 16 parallel requests
+        try:
+            with opener.open(req, timeout=30) as r:
+                return r.status, r.read().decode("utf-8", "replace"), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, "", e.headers
+        except (urllib.error.URLError, OSError) as e:
+            err = e
+            time.sleep(1 + attempt)
+    return f"network error: {err}", "", {}
 
 
 def check(cond, msg):
@@ -51,7 +57,7 @@ check(len(locs) == 2380, f"bible sitemap: {len(locs)} URLs")
 
 def page_ok(url):
     s, b, _ = fetch(url)
-    ok = s == 200 and 'id="app"' in b and ("/bible/en/" in url) == ('lang="en"' in b)
+    ok = s == 200 and 'id="app"' in b and ('<html lang="en"' if "/bible/en/" in url else '<html lang="ru"') in b
     if ok and re.search(r"/bible/(en/)?[a-z0-9-]+/\d+/$", url):
         ok = 'class="verse"' in b and 'rel="canonical"' in b
     return url, s, ok
