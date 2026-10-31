@@ -1,0 +1,21 @@
+[Unit]
+Description=1bitclaw.com/bible semantic search API (NT, ru/en)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/bitclaw/bible-search
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HOME=/root/bitclaw/bible-search/.hf
+Environment=OMP_NUM_THREADS=2
+Environment=BIBLE_PORT=8811
+ExecStart=/root/bitclaw/bible-search/venv/bin/python server.py
+Restart=on-failure
+RestartSec=5
+MemoryMax=1500M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,3 +1,8 @@
+// Static data (built by build_static.py) + external search API
+const DATA_URL = window.BIBLE_DATA_URL || 'data';
+const SEARCH_URL = window.BIBLE_SEARCH_URL || 'search';
+const bookSlug = (name) => name.replace(/ /g, '_');
+
 // State management
 let currentView = 'search';
 let currentBook = null;
@@ -258,7 +263,7 @@ function goToHistoryItem(index) {
 // Load books list
 async function loadBooks() {
     try {
-        const response = await fetch(`/books?lang=${currentLanguage}`);
+        const response = await fetch(`${DATA_URL}/${currentLanguage}/books.json`);
         const data = await response.json();
 
         booksList.innerHTML = '';
@@ -293,7 +298,7 @@ async function performSearch() {
     searchResults.innerHTML = `<div class="loading">${loadingText}</div>`;
 
     try {
-        const response = await fetch(`/search?q=${encodeURIComponent(query)}&n=20&lang=${currentLanguage}`);
+        const response = await fetch(`${SEARCH_URL}?q=${encodeURIComponent(query)}&n=20&lang=${currentLanguage}`);
         const data = await response.json();
 
         if (data.results.length === 0) {
@@ -354,7 +359,7 @@ async function openChapter(book, chapter, highlightVerse = null, restoreScrollPo
 
     try {
         currentRequest = new AbortController();
-        const response = await fetch(`/chapter/${book}/${chapter}?lang=${currentLanguage}`, {
+        const response = await fetch(`${DATA_URL}/${currentLanguage}/${bookSlug(book)}/${chapter}.json`, {
             signal: currentRequest.signal
         });
 
