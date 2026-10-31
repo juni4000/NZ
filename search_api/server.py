@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """
-Semantic search API for 1bitclaw.com/bible.
+Search API for 1bitclaw.com/bible (whole Bible, ru Synodal + en KJV).
 
-Static frontend lives on Cloudflare Pages; only /search needs a model, so this
-is the whole backend: brute-force squared-L2 over precomputed verse embeddings
-(same metric Chroma used, so rankings match the old app.py). Relevance % is
-cosine similarity: app.py's (1 - L2²) was always <= 0 on these unnormalized
-vectors, so it showed 0% for every hit.
+The site itself is static (Cloudflare Pages); only search needs a server.
 
-  GET /search?q=...&lang=ru|en&n=20  -> {"results": [...]}
-  GET /health                        -> {"ok": true, ...}
+  GET /search?q=...&lang=ru|en&mode=sem|text&scope=all|ot|nt|<BOOK>&n=20&offset=0
+      -> {"results": [{code, c, v, text, relevance?}], "total": N, "mode": ...}
+  GET /health -> {"ok": true, "verses": {...}}
+
+sem:  cosine similarity over precomputed embeddings plus a lexical bonus
+      (share of the query's word stems found in the verse, weight STEM_WEIGHT).
+      Pure embeddings ranked short generic verses ("Я Господь") above the
+      obvious hit; on the 20-query check in tests/ the hybrid lifts MRR
+      from 0.72 to 0.97. relevance % = score / (1 + STEM_WEIGHT).
+text: every word must occur (prefix match, case/ё-insensitive); "a phrase in
+      quotes" must occur verbatim. Results in canonical order.
 
 Data files (emb_<lang>.npy, verses_<lang>.json) come from export_embeddings.py.
 """
 import json
 import os
+import re
 import threading
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -32,18 +38,53 @@ ALLOWED_ORIGINS = set(os.environ.get(
 ).split(","))
 MAX_N = 50
 MAX_QUERY = 300
+MAX_OFFSET = 1000
+NT_START = "MAT"
+STEM_LEN = 5
+STEM_WEIGHT = 0.4
+
+
+def norm(s):
+    return re.sub(r"[^\w\s]", " ", s.lower().replace("ё", "е")).split()
+
+
+def stems(s):
+    return {w[:STEM_LEN] for w in norm(s) if len(w) > 2}
+
+
+class Corpus:
+    def __init__(self, lang):
+        emb = np.load(os.path.join(HERE, f"emb_{lang}.npy"))
+        self.emb = emb / np.linalg.norm(emb, axis=1, keepdims=True)
+        with open(os.path.join(HERE, f"verses_{lang}.json"), encoding="utf-8") as f:
+            self.rows = json.load(f)
+        assert len(self.rows) == len(self.emb)
+        self.codes = np.array([r[0] for r in self.rows])
+        self.order = list(dict.fromkeys(self.codes.tolist()))
+        nt = self.order.index(NT_START)
+        self.ot_codes, self.nt_codes = self.order[:nt], self.order[nt:]
+        self.words = [" " + " ".join(norm(r[3])) + " " for r in self.rows]
+        index = {}
+        for i, r in enumerate(self.rows):
+            for st in stems(r[3]):
+                index.setdefault(st, []).append(i)
+        self.stem_index = {k: np.array(v, dtype=np.int32) for k, v in index.items()}
+
+    def mask(self, scope):
+        if scope == "ot":
+            return np.isin(self.codes, self.ot_codes)
+        if scope == "nt":
+            return np.isin(self.codes, self.nt_codes)
+        if scope in self.order:
+            return self.codes == scope
+        return None
+
 
 print("Loading model and embeddings...", flush=True)
 model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
 model_lock = threading.Lock()
-
-DATA = {}
-for lang in ("ru", "en"):
-    emb = np.load(os.path.join(HERE, f"emb_{lang}.npy"))
-    with open(os.path.join(HERE, f"verses_{lang}.json"), encoding="utf-8") as f:
-        verses = json.load(f)
-    DATA[lang] = (emb, (emb * emb).sum(axis=1), verses)
-print("Ready: " + ", ".join(f"{k}={len(v[2])}" for k, v in DATA.items()), flush=True)
+DATA = {lang: Corpus(lang) for lang in ("ru", "en")}
+print("Ready: " + ", ".join(f"{k}={len(v.rows)}" for k, v in DATA.items()), flush=True)
 
 
 @lru_cache(maxsize=2048)
@@ -52,17 +93,45 @@ def embed(query):
         return model.encode(query).astype(np.float32)
 
 
-def search(query, lang, n):
-    emb, sq_norms, verses = DATA[lang]
+def row(corpus, i, **extra):
+    code, c, v, text = corpus.rows[i]
+    return {"code": code, "c": c, "v": v, "text": text, **extra}
+
+
+def search_sem(corpus, query, scope, n, offset):
     q = embed(query)
-    dist = sq_norms - 2.0 * (emb @ q) + float(q @ q)  # squared L2, as Chroma
-    top = np.argpartition(dist, n)[:n]
-    top = top[np.argsort(dist[top])]
-    cos = (emb[top] @ q) / np.sqrt(sq_norms[top] * float(q @ q))
-    return [
-        {**verses[i], "relevance": round(max(0.0, float(c)) * 100, 1), "language": lang}
-        for i, c in zip(top, cos)
-    ]
+    score = corpus.emb @ (q / np.linalg.norm(q))
+    qs = stems(query)
+    if qs:
+        bonus = np.zeros(len(score), dtype=np.float32)
+        for st in qs:
+            ids = corpus.stem_index.get(st)
+            if ids is not None:
+                bonus[ids] += 1.0
+        score = score + STEM_WEIGHT * bonus / len(qs)
+    m = corpus.mask(scope)
+    if m is not None:
+        score = np.where(m, score, -np.inf)
+    total = int(np.isfinite(score).sum())
+    k = min(offset + n, total)
+    if k <= offset:
+        return [], total
+    top = np.argpartition(-score, k - 1)[:k]
+    top = top[np.argsort(-score[top])][offset:]
+    return [row(corpus, int(i), relevance=round(min(1.0, max(0.0, float(score[i]) / (1 + STEM_WEIGHT))) * 100, 1))
+            for i in top], total
+
+
+def search_text(corpus, query, scope, n, offset):
+    phrases = [" ".join(norm(p)) for p in re.findall(r'"([^"]+)"', query)]
+    words = norm(re.sub(r'"[^"]*"', " ", query))
+    needles = [" " + p + " " for p in phrases if p] + [" " + w for w in words]
+    if not needles:
+        return [], 0
+    m = corpus.mask(scope)
+    hits = [i for i, text in enumerate(corpus.words)
+            if (m is None or m[i]) and all(nd in text for nd in needles)]
+    return [row(corpus, i) for i in hits[offset:offset + n]], len(hits)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -80,23 +149,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
-        params = parse_qs(url.query)
+        p = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/health":
-            return self._send(200, {"ok": True, "verses": {k: len(v[2]) for k, v in DATA.items()}})
+            return self._send(200, {"ok": True, "verses": {k: len(v.rows) for k, v in DATA.items()}})
         if url.path != "/search":
             return self._send(404, {"error": "not found"})
 
-        query = (params.get("q") or [""])[0].strip()[:MAX_QUERY]
-        lang = (params.get("lang") or ["ru"])[0]
-        if lang not in DATA:
-            lang = "ru"
+        query = p.get("q", "").strip()[:MAX_QUERY]
+        corpus = DATA.get(p.get("lang"), DATA["ru"])
+        mode = "text" if p.get("mode") == "text" else "sem"
+        scope = p.get("scope", "all")
         try:
-            n = min(max(int((params.get("n") or ["20"])[0]), 1), MAX_N)
+            n = min(max(int(p.get("n", 20)), 1), MAX_N)
+            offset = min(max(int(p.get("offset", 0)), 0), MAX_OFFSET)
         except ValueError:
-            n = 20
+            n, offset = 20, 0
         if not query:
-            return self._send(200, {"results": []})
-        self._send(200, {"results": search(query, lang, n)})
+            return self._send(200, {"results": [], "total": 0, "mode": mode})
+        fn = search_text if mode == "text" else search_sem
+        results, total = fn(corpus, query, scope, n, offset)
+        self._send(200, {"results": results, "total": total, "mode": mode})
 
     def log_message(self, fmt, *args):
         pass  # no query logging

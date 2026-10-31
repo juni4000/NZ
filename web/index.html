@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <base href="/bible/">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <meta name="description" content="{{description}}">
+    <link rel="canonical" href="{{canonical}}">
+{{alternates}}
+    <meta property="og:type" content="book">
+    <meta property="og:title" content="{{title}}">
+    <meta property="og:description" content="{{description}}">
+    <meta property="og:url" content="{{canonical}}">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="static/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="static/style.css?v={{build}}">
+    <script>
+        // Theme before first paint (no flash); app.js owns it afterwards.
+        try {
+            var s = JSON.parse(localStorage.getItem('bible.settings') || '{}');
+            var dark = s.theme ? s.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            if (s.font) document.documentElement.style.setProperty('--verse-size', s.font + 'px');
+        } catch (e) {}
+    </script>
+</head>
+<body>
+    <header class="topbar">
+        <button id="back-btn" class="icon-btn" hidden aria-label="Back">←</button>
+        <a id="brand" class="brand" href="{{home}}"><span aria-hidden="true">📖</span> <span id="brand-text">{{site}}</span></a>
+        <span class="spacer"></span>
+        <button id="lang-toggle" class="btn small" type="button">{{other_lang_short}}</button>
+        <button id="settings-btn" class="icon-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Settings">⚙︎</button>
+    </header>
+    <aside id="settings" class="settings" hidden></aside>
+    <main id="app" class="container">
+{{content}}
+    </main>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script>window.BIBLE = {{config}};</script>
+    <script src="static/refparse.js?v={{build}}"></script>
+    <script src="static/app.js?v={{build}}"></script>
+</body>
+</html>

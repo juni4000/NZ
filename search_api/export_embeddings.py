@@ -1,22 +1,43 @@
 #!/usr/bin/env python3
-"""Dump verse embeddings from chroma_db into numpy files for server.py."""
+"""
+Embed every verse of both translations for server.py.
+
+Writes emb_<lang>.npy (float32, one row per verse) and verses_<lang>.json
+([[code, chapter, verse, text], ...] in the same row order). Takes a few
+minutes per language on a laptop.
+"""
 import json
 import os
+import re
+import sys
 
-import chromadb
 import numpy as np
+from sentence_transformers import SentenceTransformer
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(OUT))
+import bible_data as D  # noqa: E402
+from books import BOOKS  # noqa: E402
 
-client = chromadb.PersistentClient(path=os.path.join(ROOT, "chroma_db"))
-for name, lang in [("new_testament", "ru"), ("new_testament_en", "en")]:
-    r = client.get_collection(name).get(include=["embeddings", "documents", "metadatas"])
-    np.save(os.path.join(OUT, f"emb_{lang}.npy"), np.asarray(r["embeddings"], dtype=np.float32))
-    verses = [
-        {"reference": m["reference"], "book": m["book"], "chapter": m["chapter"], "verse": m["verse"], "text": d}
-        for m, d in zip(r["metadatas"], r["documents"])
-    ]
-    with open(os.path.join(OUT, f"verses_{lang}.json"), "w", encoding="utf-8") as f:
-        json.dump(verses, f, ensure_ascii=False)
-    print(lang, len(verses))
+MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
+
+
+def plain(text):
+    return re.sub(r"[\[\]]", "", text)  # KJV marks supplied words with [ ]
+
+
+if __name__ == "__main__":
+    langs = sys.argv[1:] or list(D.LANGS)
+    model = SentenceTransformer(MODEL)
+    for lang in langs:
+        text = D.load_text(lang)
+        rows = [[b["code"], ci, vi, plain(t)]
+                for b in BOOKS
+                for ci, ch in enumerate(text[b["code"]], start=1)
+                for vi, t in enumerate(ch, start=1)]
+        emb = model.encode([r[3] for r in rows], batch_size=128, show_progress_bar=True,
+                           convert_to_numpy=True).astype(np.float32)
+        np.save(os.path.join(OUT, f"emb_{lang}.npy"), emb)
+        with open(os.path.join(OUT, f"verses_{lang}.json"), "w", encoding="utf-8") as f:
+            json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+        print(lang, emb.shape, flush=True)
