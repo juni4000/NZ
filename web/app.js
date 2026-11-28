@@ -673,6 +673,7 @@
     }
 
     // ── language switch ─────────────────────────────────────────────────────
+    const TWIN = { SSR: 'SSJ' };
     async function switchLanguage() {
         const other = S.lang === 'ru' ? 'en' : 'ru';
         const r = S.route;
@@ -684,11 +685,15 @@
             }
         }
         v = v || 1;
-        let target = [r.code, Math.min(r.c, S.byCode[r.code].ch[other]), v];
-        try {
-            const ch = await loadChapter(S.lang, r.code, r.c);
-            target = mapVerse(ch, r.code, r.c, v) || target;
-        } catch { /* fall back to the same chapter number */ }
+        // SSR (Russian text with colour marks) has the same verses as SSJ, which exists in English too
+        const twin = other === 'en' && TWIN[r.code];
+        let target = [twin || r.code, Math.min(r.c, S.byCode[twin || r.code].ch[other]), v];
+        if (!twin) {
+            try {
+                const ch = await loadChapter(S.lang, r.code, r.c);
+                target = mapVerse(ch, r.code, r.c, v) || target;
+            } catch { /* fall back to the same chapter number */ }
+        }
         // the book may exist in one translation only (e.g. Jubilees: RU only)
         if (!S.byCode[target[0]].ch[other]) { navigate(homeUrl(other)); return; }
         const keepVerse = r.v1 || v > 1;

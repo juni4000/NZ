@@ -192,6 +192,12 @@ const title = (p) => p.locator('.chapter-head h1').innerText();
         await page.waitForSelector('#v2');
         await page.click('#lang-toggle');
         await page.waitForFunction(() => location.pathname.startsWith('/bible/letter-of-jeremiah/1/'));
+        await page.goto(BASE + '/bible/secret-supper-diff/1/#v12');
+        await page.waitForSelector('#v12');
+        await page.click('#lang-toggle');  // the colour-marked Russian text has no English twin of its own: go to the plain book
+        await page.waitForFunction(() => location.pathname === '/bible/en/secret-supper/1/');
+        await page.waitForFunction(() => (document.querySelector('#v12') || {}).innerText?.includes('Adam'), null, { timeout: 10000 })
+            .catch(() => { throw new Error('English Questions of John v12 should mention Adam'); });
         assert(page.errors.length === 0, page.errors.join('; '));
         await ctx.close();
     });
