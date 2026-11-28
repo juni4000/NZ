@@ -10,6 +10,8 @@ import time
 import urllib.parse
 import urllib.request
 
+DC_CODES = {"1ES", "TOB", "JDT", "WIS", "SIR", "BAR", "LJE", "1MA", "2MA", "3MA", "4ES", "ESG", "S3Y", "SUS", "BEL", "MAN", "PS2",
+            "4MA", "ENO", "JUB", "SSJ", "DID", "BRN", "1CL", "2CL", "HER", "IRE"}  # everything after Revelation
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8811").rstrip("/")
 ORIGIN = "https://1bitclaw.com"
 failures = []
@@ -29,13 +31,16 @@ def get(path, **params):
         return body, r.headers, time.time() - t
 
 
+NT_CODES = {"MAT", "MRK", "LUK", "JHN", "ACT", "ROM", "1CO", "2CO", "GAL", "EPH", "PHP", "COL", "1TH", "2TH", "1TI", "2TI", "TIT", "PHM", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD", "REV"}
+
+
 def refs(res):
     return [(r["code"], r["c"], r["v"]) for r in res["results"]]
 
 
 # health
 h, _, _ = get("/health")
-check(h.get("ok") and h["verses"] == {"ru": 31169, "en": 31102}, f"health: {h}")
+check(h.get("ok") and h["verses"] == {"ru": 31169 + 9542, "en": 31102 + 9063}, f"health: {h}")
 
 # semantic: the expected verse must be in the top 3
 GOLDEN = [
@@ -66,7 +71,8 @@ print(f"· semantic golden set: {len(GOLDEN)} queries, slowest {slow:.2f}s")
 
 # exact text
 res, _, _ = get("/search", q="хлеб наш насущный", mode="text")
-check(refs(res) == [("MAT", 6, 11), ("LUK", 11, 3)], f"text 'хлеб наш насущный': {refs(res)}")
+# the Didache (8:2, Solovyov) has the same line
+check(refs(res) == [("MAT", 6, 11), ("LUK", 11, 3), ("DID", 8, 2)], f"text 'хлеб наш насущный': {refs(res)}")
 res, _, _ = get("/search", q='"in the beginning was the Word"', mode="text", lang="en")
 check(refs(res) == [("JHN", 1, 1)], f"text phrase en: {refs(res)}")
 res, _, _ = get("/search", q="лицом", mode="text")  # was broken by Latin 'o' in the source
@@ -99,6 +105,26 @@ check(not set(refs(p1)) & set(refs(p2)), "sem pagination overlap")
 t1, _, _ = get("/search", q="Иисус", mode="text", n=50)
 t2, _, _ = get("/search", q="Иисус", mode="text", n=50, offset=50)
 check(t1["total"] == t2["total"] and not set(refs(t1)) & set(refs(t2)), "text pagination")
+# multi-value scopes: groups and books, comma separated
+res, _, _ = get("/search", q="Господь", mode="text", scope="PSA,TOB", n=50)
+check(res["total"] > 50 and {r["code"] for r in res["results"]} <= {"PSA", "TOB"}, f"scope PSA,TOB: {res['total']}")
+res, _, _ = get("/search", q="Господь", mode="text", scope="PSA", n=50)
+res2, _, _ = get("/search", q="Господь", mode="text", scope="TOB", n=50)
+res3, _, _ = get("/search", q="Господь", mode="text", scope="PSA,TOB", n=50)
+check(res3["total"] == res["total"] + res2["total"], "scope union is not the sum of the parts")
+res, _, _ = get("/search", q="Господь", mode="text", scope="dc", n=50)
+check(res["total"] > 0 and {r["code"] for r in res["results"]} <= DC_CODES, "scope dc")
+res, _, _ = get("/search", q="Господь", mode="text", scope="nt,TOB", n=50)
+check(res["total"] > 0 and {r["code"] for r in res["results"]} <= {"TOB"} | NT_CODES, "scope nt,TOB")
+res_all, _, _ = get("/search", q="Господь", mode="text", scope="all")
+res_bad, _, _ = get("/search", q="Господь", mode="text", scope="XXX,YYY")
+check(res_all["total"] == res_bad["total"], "unknown scope tokens should mean everything")
+res, _, _ = get("/search", q="Сирахов", mode="text", scope="ot,nt", n=5)
+check(all(r["code"] != "SIR" for r in res["results"]), "ot,nt leaked non-canonical verses")
+res, _, _ = get("/search", q="mercy", lang="en", mode="sem", scope="dc", n=10)
+check(res["results"] and all(r["code"] in DC_CODES for r in res["results"]), "en sem scope dc")
+res, _, _ = get("/search", q="Товит", mode="text", n=5)
+check(any(r["code"] == "TOB" for r in res["results"]), "Tobit text is searchable")
 print("· scopes & pagination: done")
 
 # robustness

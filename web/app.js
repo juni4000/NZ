@@ -3,7 +3,7 @@
 // URLs (all real pages, pre-rendered by build_static.py, so links and reloads work):
 //   /bible/                      home (ru)          /bible/en/            home (en)
 //   /bible/<slug>/<c>/#v16-18    chapter (ru)       /bible/en/<slug>/<c>/ chapter (en)
-//   /bible/?q=...&mode=text&scope=nt                search results
+//   /bible/?q=...&mode=text&scope=nt,PSA,TOB        search results (scope: all | ot nt dc | book codes, comma-separated)
 // Navigation inside the app uses the History API; the browser Back button works.
 (() => {
     'use strict';
@@ -14,6 +14,29 @@
     const BUILD = CFG.build || 'dev';
     const PAGE = 20;
     const XREF_SHOWN = 5;
+    const FONT_MIN = 8, FONT_MAX = 30;
+    const COLS_AT = 13; // text at or below this size (px) flows into two columns; keep in sync with index.html
+
+    // Search-scope tree: testament -> group -> book. Books a translation lacks are skipped per language.
+    const TREE = [
+        { id: 'ot', groups: [
+            ['grpLaw', ['GEN', 'EXO', 'LEV', 'NUM', 'DEU']],
+            ['grpHist', ['JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST']],
+            ['grpWisdom', ['JOB', 'PSA', 'PRO', 'ECC', 'SNG']],
+            ['grpProph', ['ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL']],
+        ] },
+        { id: 'nt', groups: [
+            ['grpGospels', ['MAT', 'MRK', 'LUK', 'JHN']],
+            ['grpActs', ['ACT']],
+            ['grpEpistles', ['ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD']],
+            ['grpRev', ['REV']],
+        ] },
+        { id: 'dc', groups: [
+            ['grpDeutero', ['1ES', 'TOB', 'JDT', 'WIS', 'SIR', 'BAR', 'LJE', '1MA', '2MA', '3MA', '4ES', 'ESG', 'S3Y', 'SUS', 'BEL', 'MAN', 'PS2', '4MA']],
+            ['grpPseud', ['ENO', 'JUB', 'SSJ']],
+            ['grpFathers', ['DID', 'BRN', '1CL', '2CL', 'HER', 'IRE']],
+        ] },
+    ];
 
     // ── i18n ────────────────────────────────────────────────────────────────
     const I18N = {
@@ -21,7 +44,14 @@
             site: 'Библия', siteFull: 'Библия — Синодальный перевод',
             placeholder: 'Поиск: «любовь к ближнему», «Ин 3:16», "хлеб наш насущный"',
             search: 'Найти', modeSem: 'По смыслу', modeText: 'Точный текст',
-            scopeAll: 'Вся Библия', ot: 'Ветхий Завет', nt: 'Новый Завет',
+            scopeAll: 'Вся Библия', ot: 'Ветхий Завет', nt: 'Новый Завет', dc: 'Неканонические книги и апокрифы',
+            scopeLabel: 'Где искать', scopeDone: 'Готово', scopeClear: 'Сбросить', scopeNone: 'Ничего не выбрано',
+            scopeBooks: (n) => `${n} ${plural(n, 'книга', 'книги', 'книг')}`,
+            grpLaw: 'Законоположительные', grpHist: 'Исторические', grpWisdom: 'Учительные', grpProph: 'Пророческие',
+            grpGospels: 'Евангелия', grpActs: 'Деяния', grpEpistles: 'Послания', grpRev: 'Откровение',
+            grpDeutero: 'Второканонические', grpPseud: 'Псевдоэпиграфы', grpFathers: 'Ранние отцы Церкви',
+            numDiffers: '— нумерация стихов в переводах различается —',
+            zoomHint: 'Сведите пальцы — мельче, до двух колонок',
             searching: 'Поиск…', notFound: 'Ничего не найдено',
             found: (n, total, mode) => mode === 'text' ? `Найдено стихов: ${total}` : `Найдено по смыслу`,
             more: 'Показать ещё', relevance: 'совпадение',
@@ -45,7 +75,14 @@
             site: 'Bible', siteFull: 'Bible — King James Version',
             placeholder: 'Search: "love your neighbour", "John 3:16", "daily bread"',
             search: 'Search', modeSem: 'By meaning', modeText: 'Exact words',
-            scopeAll: 'Whole Bible', ot: 'Old Testament', nt: 'New Testament',
+            scopeAll: 'Whole Bible', ot: 'Old Testament', nt: 'New Testament', dc: 'Apocrypha & non-canonical',
+            scopeLabel: 'Search in', scopeDone: 'Done', scopeClear: 'Reset', scopeNone: 'Nothing selected',
+            scopeBooks: (n) => `${n} book${n === 1 ? '' : 's'}`,
+            grpLaw: 'Law', grpHist: 'History', grpWisdom: 'Wisdom & poetry', grpProph: 'Prophets',
+            grpGospels: 'Gospels', grpActs: 'Acts', grpEpistles: 'Epistles', grpRev: 'Revelation',
+            grpDeutero: 'Deuterocanon', grpPseud: 'Pseudepigrapha', grpFathers: 'Early Church Fathers',
+            numDiffers: '— verse numbering differs between the translations —',
+            zoomHint: 'Pinch in to shrink the text, down to two columns',
             searching: 'Searching…', notFound: 'No results',
             found: (n, total, mode) => mode === 'text' ? `Verses found: ${total}` : 'Closest by meaning',
             more: 'Show more', relevance: 'match',
@@ -92,7 +129,7 @@
     const app = () => document.getElementById('app');
 
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const fmtVerse = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<i>$1</i>'); // KJV supplied words
+    const fmtVerse = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<i>$1</i>').replace(/⟦/g, '<span class="diff">').replace(/⟧/g, '</span>').replace(/⟪/g, '<span class="add">').replace(/⟫/g, '</span>'); // KJV supplied words; ⟦…⟧ = divergences (SSR)
 
     function bookName(code, lang = S.lang, short = false) {
         const b = S.byCode[code];
@@ -197,14 +234,15 @@
         $('#settings-btn').title = t('settings');
     }
 
-    function applySettings() {
+    function applySettings(save = true) {
         const st = S.settings;
         const dark = st.theme === null ? matchMedia('(prefers-color-scheme: dark)').matches : st.theme === 'dark';
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         document.documentElement.style.setProperty('--verse-size', st.font + 'px');
+        document.documentElement.classList.toggle('cols2', st.font <= COLS_AT);
         document.body.classList.toggle('reading', st.reading);
         document.body.classList.toggle('no-refs', !st.refs);
-        store.set('settings', st);
+        if (save) store.set('settings', st);
     }
 
     async function render() {
@@ -222,13 +260,127 @@
     }
 
     // ── home ────────────────────────────────────────────────────────────────
-    function scopeOptions(selected) {
-        const opts = [['all', t('scopeAll')], ['ot', t('ot')], ['nt', t('nt')]]
-            .map(([v, l]) => `<option value="${v}"${v === selected ? ' selected' : ''}>${l}</option>`).join('');
-        const books = S.order[S.lang].map((code) =>
-            `<option value="${code}"${code === selected ? ' selected' : ''}>${esc(bookName(code))}</option>`).join('');
-        return opts + `<optgroup label="—">${books}</optgroup>`;
+    // ── search scope tree ───────────────────────────────────────────────────
+    // scope string <-> set of book codes. "all" or empty = everything; otherwise a
+    // comma-separated list of ot|nt|dc and/or book codes (the same grammar the server reads).
+    function scopeBooks(lang = S.lang) { return new Set(S.order[lang]); }
+
+    function scopeToSet(scope) {
+        const avail = scopeBooks();
+        const out = new Set();
+        for (const tok of String(scope || 'all').split(',')) {
+            if (tok === 'all') return new Set(avail);
+            const node = TREE.find((n) => n.id === tok);
+            if (node) node.groups.forEach(([, codes]) => codes.forEach((c) => avail.has(c) && out.add(c)));
+            else if (avail.has(tok)) out.add(tok);
+        }
+        return out.size ? out : new Set(avail);
     }
+
+    function setToScope(set) {
+        const avail = scopeBooks();
+        if (set.size >= avail.size) return 'all';
+        const toks = [];
+        for (const node of TREE) {
+            const codes = node.groups.flatMap(([, c]) => c).filter((c) => avail.has(c));
+            if (codes.length && codes.every((c) => set.has(c))) toks.push(node.id);
+            else codes.forEach((c) => set.has(c) && toks.push(c));
+        }
+        return toks.join(',') || 'all';
+    }
+
+    function scopeSummary(set) {
+        const avail = scopeBooks();
+        if (set.size >= avail.size) return t('scopeAll');
+        if (!set.size) return t('scopeNone');
+        const names = [];
+        for (const node of TREE) {
+            const codes = node.groups.flatMap(([, c]) => c).filter((c) => avail.has(c));
+            const n = codes.filter((c) => set.has(c)).length;
+            if (n && n === codes.length) names.push(t(node.id));
+        }
+        const covered = names.length ? TREE.filter((n) => names.includes(t(n.id))).flatMap((n) => n.groups.flatMap(([, c]) => c)) : [];
+        const rest = [...set].filter((c) => !covered.includes(c));
+        if (rest.length && rest.length <= 2) names.push(...rest.map((c) => bookName(c, S.lang, true)));
+        else if (rest.length) names.push(t('scopeBooks', rest.length));
+        return names.join(', ');
+    }
+
+    function treeHtml(set) {
+        const avail = scopeBooks();
+        return TREE.map((node) => {
+            const groups = node.groups.map(([key, codes]) => [key, codes.filter((c) => avail.has(c))]).filter(([, c]) => c.length);
+            if (!groups.length) return '';
+            const all = groups.flatMap(([, c]) => c);
+            const body = groups.map(([key, codes]) => {
+                const books = codes.map((c) => `<label class="tr-book"><input type="checkbox" data-scope-book="${c}"${set.has(c) ? ' checked' : ''}><span>${esc(bookName(c))}</span></label>`).join('');
+                if (!key) return `<div class="tr-books">${books}</div>`;
+                const n = codes.filter((c) => set.has(c)).length;
+                return `<details class="tr-group"${n && n < codes.length ? ' open' : ''}><summary><label class="tr-cb"><input type="checkbox" data-scope-group="${codes.join(' ')}"><span>${t(key)}</span></label><span class="tr-count"></span></summary><div class="tr-books">${books}</div></details>`;
+            }).join('');
+            return `<details class="tr-node" open><summary><label class="tr-cb"><input type="checkbox" data-scope-group="${all.join(' ')}"><span>${t(node.id)}</span></label><span class="tr-count"></span></summary>${body}</details>`;
+        }).join('');
+    }
+
+    // Reflect the set in all checkboxes (group boxes become indeterminate when partly selected).
+    function syncTree(root, set) {
+        root.querySelectorAll('[data-scope-book]').forEach((el) => { el.checked = set.has(el.dataset.scopeBook); });
+        root.querySelectorAll('[data-scope-group]').forEach((el) => {
+            const codes = el.dataset.scopeGroup.split(' ');
+            const n = codes.filter((c) => set.has(c)).length;
+            el.checked = n === codes.length;
+            el.indeterminate = n > 0 && n < codes.length;
+            const cnt = el.closest('summary').querySelector('.tr-count');
+            if (cnt) cnt.textContent = n ? `${n}/${codes.length}` : '';
+        });
+    }
+
+    function scopeWidget(scope) {
+        return `<div class="scope" id="scope-box" data-scope="${esc(scope)}">
+            <button type="button" class="btn small scope-btn" id="scope-btn" aria-expanded="false" aria-controls="scope-panel">
+                <span class="scope-label">${t('scopeLabel')}:</span> <b id="scope-sum"></b> <span aria-hidden="true">▾</span></button>
+            <div class="scope-panel" id="scope-panel" hidden>
+                <div class="scope-tools"><button type="button" class="link-btn" id="scope-all">${t('scopeAll')}</button>
+                    <button type="button" class="link-btn" id="scope-none">${t('scopeClear')}</button>
+                    <span class="spacer"></span><button type="button" class="btn small primary" id="scope-done">${t('scopeDone')}</button></div>
+                <div class="tree" id="scope-tree"></div>
+            </div></div>`;
+    }
+
+    function initScope(scope) {
+        const box = $('#scope-box');
+        let set = scopeToSet(scope);
+        let applied = setToScope(set);
+        const tree = $('#scope-tree');
+        tree.innerHTML = treeHtml(set);
+        const refresh = () => { syncTree(tree, set); $('#scope-sum').textContent = scopeSummary(set); };
+        refresh();
+        const open = (on) => {
+            $('#scope-panel').hidden = !on;
+            $('#scope-btn').setAttribute('aria-expanded', String(on));
+            if (on) return;
+            if (!set.size) { set = new Set(scopeBooks()); refresh(); } // nothing selected = everything
+            if (setToScope(set) !== applied && $('#q').value.trim()) { applied = setToScope(set); submitSearch(); }
+        };
+        closeScope = () => open(false);
+        $('#scope-btn').addEventListener('click', () => open($('#scope-panel').hidden));
+        $('#scope-done').addEventListener('click', () => open(false));
+        $('#scope-all').addEventListener('click', () => { set = new Set(scopeBooks()); refresh(); });
+        $('#scope-none').addEventListener('click', () => { set = new Set(); refresh(); });
+        tree.addEventListener('change', (e) => {
+            const el = e.target;
+            if (el.dataset.scopeBook) el.checked ? set.add(el.dataset.scopeBook) : set.delete(el.dataset.scopeBook);
+            else if (el.dataset.scopeGroup) el.dataset.scopeGroup.split(' ').forEach((c) => (el.checked ? set.add(c) : set.delete(c)));
+            refresh();
+        });
+        // value read by submitSearch(): nothing selected counts as everything
+        box.getScope = () => (set.size ? setToScope(set) : 'all');
+    }
+
+    let closeScope = null; // closes the scope panel of the current home page
+    document.addEventListener('click', (e) => {
+        if (closeScope && $('#scope-panel') && !$('#scope-panel').hidden && !e.target.closest('#scope-box')) closeScope();
+    });
 
     function bookGrid(codes) {
         return codes.map((code) => {
@@ -246,7 +398,7 @@
         const last = store.get('last.' + S.lang, null);
         const marks = store.get('bookmarks', []).filter((m) => m.lang === S.lang);
         const order = S.order[S.lang];
-        const ntStart = order.indexOf('MAT');
+        const group = (g) => order.filter((c) => S.byCode[c].grp === g);
         app().innerHTML = `
             <form id="search-form" class="search" role="search">
                 <div class="search-row">
@@ -259,7 +411,7 @@
                         <label><input type="radio" name="mode" value="sem"${r.mode === 'sem' ? ' checked' : ''}><span>${t('modeSem')}</span></label>
                         <label><input type="radio" name="mode" value="text"${r.mode === 'text' ? ' checked' : ''}><span>${t('modeText')}</span></label>
                     </div>
-                    <select id="scope" name="scope" aria-label="${t('scopeAll')}">${scopeOptions(r.scope)}</select>
+                    ${scopeWidget(r.scope)}
                 </div>
             </form>
             <div id="results" class="results" aria-live="polite"></div>
@@ -269,16 +421,16 @@
             <section class="panel">
                 <h2>${t('bookmarks')}</h2>
                 ${marks.length ? `<ul class="marks">${marks.map((m) => `<li>
-                    <a href="${chapterUrl(S.lang, m.code, m.c, m.v)}" data-nav><b>${esc(refLabel(m.code, m.c, m.v))}</b> ${esc(m.text.slice(0, 120))}${m.text.length > 120 ? '…' : ''}</a>
+                    <a href="${chapterUrl(S.lang, m.code, m.c, m.v)}" data-nav><b>${esc(refLabel(m.code, m.c, m.v))}</b> ${esc(m.text.replace(/[⟦⟧⟪⟫]/g, "").slice(0, 120))}${m.text.length > 120 ? '…' : ''}</a>
                     <button class="icon-btn" data-unmark="${m.lang}|${m.code}|${m.c}|${m.v}" title="${t('unbookmark')}" aria-label="${t('unbookmark')}">×</button>
                 </li>`).join('')}</ul>` : `<p class="muted">${t('noBookmarks')}</p>`}
             </section>
-            <section class="testament"><h2>${t('ot')}</h2><div class="books">${bookGrid(order.slice(0, ntStart))}</div></section>
-            <section class="testament"><h2>${t('nt')}</h2><div class="books">${bookGrid(order.slice(ntStart))}</div></section>
+            ${['ot', 'nt', 'dc'].map((g) => `<section class="testament"><h2>${t(g)}</h2><div class="books">${bookGrid(group(g))}</div></section>`).join('')}
         `;
         const form = $('#search-form');
         form.addEventListener('submit', (e) => { e.preventDefault(); submitSearch(); });
-        form.addEventListener('change', (e) => { if (e.target.name !== 'q' && $('#q').value.trim()) submitSearch(); });
+        initScope(r.scope);
+        form.addEventListener('change', (e) => { if (e.target.name === 'mode' && $('#q').value.trim()) submitSearch(); });
         if (r.q) runSearch(r, 0);
         else if (!matchMedia('(hover: none)').matches) $('#q').focus();
     }
@@ -286,7 +438,7 @@
     function submitSearch() {
         const q = $('#q').value.trim();
         const mode = $('#search-form').mode.value;
-        const scope = $('#scope').value;
+        const scope = $('#scope-box').getScope();
         if (!q) return;
         const ref = window.BibleRef.parse(q, S.refIndex);
         if (ref && ref.c >= 1 && ref.c <= S.byCode[ref.code].ch[S.lang]) {
@@ -422,7 +574,7 @@
                 const o = otherText(v);
                 par = `<div class="vt2" lang="${other}">${o
                     ? `${o.ref[1] !== r.c || o.ref[0] !== r.code || o.ref[2] !== v ? `<span class="vref">${esc(refLabel(o.ref[0], o.ref[1], o.ref[2], null, other))}</span> ` : ''}${fmtVerse(o.text)}`
-                    : `<span class="muted">${t('missingVerse')}</span>`}</div>`;
+                    : `<span class="muted">${t(S.byCode[r.code].grp === 'dc' ? 'numDiffers' : 'missingVerse')}</span>`}</div>`;
             }
             return `<div class="verse${marks.has(v) ? ' marked' : ''}" id="v${v}" data-v="${v}">
                 <div class="vt"><a class="vn" href="#v${v}">${v}</a> ${fmtVerse(text)}</div>${par}${xrefHtml(ch.x && ch.x[v])}
@@ -537,6 +689,8 @@
             const ch = await loadChapter(S.lang, r.code, r.c);
             target = mapVerse(ch, r.code, r.c, v) || target;
         } catch { /* fall back to the same chapter number */ }
+        // the book may exist in one translation only (e.g. Jubilees: RU only)
+        if (!S.byCode[target[0]].ch[other]) { navigate(homeUrl(other)); return; }
         const keepVerse = r.v1 || v > 1;
         navigate(chapterUrl(other, target[0], target[1], keepVerse ? target[2] : null));
     }
@@ -549,8 +703,9 @@
             <h2>${t('settings')}</h2>
             <div class="set-row"><span>${t('fontSize')}</span>
                 <span class="stepper"><button class="btn small" data-set="font-" aria-label="−">A−</button>
-                <output id="font-val">${st.font}</output>
+                <output id="font-val">${Math.round(st.font)}</output>
                 <button class="btn small" data-set="font+" aria-label="+">A+</button></span></div>
+            <p class="muted hint">${t('zoomHint')}</p>
             <label class="set-row"><span>${t('readingMode')}</span><input type="checkbox" data-set="reading"${st.reading ? ' checked' : ''}></label>
             <label class="set-row"><span>${t('crossRefs')}</span><input type="checkbox" data-set="refs"${st.refs ? ' checked' : ''}></label>
             <label class="set-row"><span>${t('parallel')}</span><input type="checkbox" data-set="parallel"${st.parallel ? ' checked' : ''}></label>
@@ -564,12 +719,12 @@
 
     async function onSetting(key, el) {
         const st = S.settings;
-        if (key === 'font-') st.font = Math.max(14, st.font - 1);
-        else if (key === 'font+') st.font = Math.min(30, st.font + 1);
+        if (key === 'font-') st.font = Math.max(FONT_MIN, Math.round(st.font) - 1);
+        else if (key === 'font+') st.font = Math.min(FONT_MAX, Math.round(st.font) + 1);
         else if (key === 'theme') st.theme = el.checked ? 'dark' : 'light';
         else st[key] = el.checked;
         applySettings();
-        const out = $('#font-val'); if (out) out.textContent = st.font;
+        const out = $('#font-val'); if (out) out.textContent = Math.round(st.font);
         if (key === 'parallel' && S.route.view === 'chapter') render();
     }
 
@@ -681,6 +836,53 @@
         if (e.key === 'ArrowLeft') $('a[rel="prev"]')?.click();
         if (e.key === 'ArrowRight') $('a[rel="next"]')?.click();
     });
+
+    // ── pinch to zoom the text; far enough out, the text flows into two columns ──
+    // Two fingers on the reader (or ctrl+wheel / trackpad pinch) scale the font size
+    // continuously between FONT_MIN and FONT_MAX; at COLS_AT and below the chapter is laid
+    // out in two columns (html.cols2). The verse at the top of the screen stays put.
+    (() => {
+        let g = null; // active gesture
+        const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        const reader = () => S.route && S.route.view === 'chapter';
+        const anchor = () => {
+            for (const el of document.querySelectorAll('.verse')) {
+                const r = el.getBoundingClientRect();
+                if (r.bottom > 70) return { el, top: r.top };
+            }
+            return null;
+        };
+        function setFont(size, a) {
+            size = Math.min(FONT_MAX, Math.max(FONT_MIN, size));
+            S.settings.font = Math.round(size * 10) / 10;
+            applySettings(false);
+            if (a) window.scrollBy(0, a.el.getBoundingClientRect().top - a.top);
+        }
+        document.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2 && reader() && e.target.closest('#app')) {
+                g = { d: dist(e.touches), font: S.settings.font, a: anchor() };
+            } else if (e.touches.length !== 2) g = null;
+        }, { passive: true });
+        document.addEventListener('touchmove', (e) => {
+            if (!g || e.touches.length !== 2) return;
+            e.preventDefault();
+            setFont(g.font * dist(e.touches) / g.d, g.a);
+        }, { passive: false });
+        const end = (e) => { if (g && e.touches.length < 2) { g = null; applySettings(); } };
+        document.addEventListener('touchend', end);
+        document.addEventListener('touchcancel', end);
+        // iOS Safari would zoom the whole page on pinch
+        for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => { if (reader()) e.preventDefault(); }, { passive: false });
+        let wheelTimer = null;
+        document.addEventListener('wheel', (e) => {
+            if (!e.ctrlKey || !reader()) return;
+            e.preventDefault();
+            const a = anchor();
+            setFont(S.settings.font * Math.exp(-e.deltaY * 0.01), a);
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => applySettings(), 300);
+        }, { passive: false });
+    })();
 
     // ── boot ────────────────────────────────────────────────────────────────
     (async () => {

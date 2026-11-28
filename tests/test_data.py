@@ -17,7 +17,7 @@ from html.parser import HTMLParser
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import bible_data as D  # noqa: E402
-from books import BOOKS, BY_CODE  # noqa: E402
+from books import BOOKS, BY_CODE, EN_MISSING, RU_MISSING  # noqa: E402
 
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "1bitclaw", "deploy", "bible"))
 failures = []
@@ -35,7 +35,18 @@ def section(title):
 
 # ── source texts ─────────────────────────────────────────────────────────────
 section("source texts vs versification specs")
-EXPECTED_TOTAL = {"ru": 31169, "en": 31102}
+EXPECTED_TOTAL = {"ru": 31169, "en": 31102}  # the 66 canonical books
+# Non-canonical books: {code: chapters}. Counted from the sources. Some exist in one language only
+# (books.EN_MISSING / RU_MISSING); KJV prints the Letter of Jeremiah as Baruch 6 (spec: BAR 6:1-73 = LJE 1:1-73).
+# Where a Russian text has no verse numbers (Jubilees, Didache, Barnabas) a sentence is a verse.
+EXPECTED_DC_TOTAL = {"ru": 9581, "en": 9063}
+EXPECTED_DC_CHAPTERS = {
+    "ru": {"1ES": 9, "TOB": 14, "JDT": 16, "WIS": 19, "SIR": 51, "BAR": 5, "LJE": 1, "1MA": 16, "2MA": 15, "3MA": 7, "4ES": 16,
+           "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "4MA": 18, "ENO": 67, "JUB": 50, "SSJ": 1, "SSR": 1, "DID": 16, "BRN": 21},
+    "en": {"1ES": 9, "TOB": 14, "JDT": 16, "WIS": 19, "SIR": 51, "BAR": 6, "1MA": 16, "2MA": 15, "3MA": 7, "4ES": 16,
+           "ESG": 7, "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "PS2": 1, "4MA": 18, "ENO": 108, "SSJ": 1, "DID": 16, "BRN": 21,
+           "1CL": 65, "2CL": 20, "HER": 99, "IRE": 1},
+}
 # Chapters where the text legitimately differs from the spec's max verse:
 # Synodal prints LXX additions as numbered verses (Josh 24:34-36, Prov 4:28-29,
 # 13:26); KJV has 14 verses in 3 John and 17 in Rev 12 (modern editions 15/18).
@@ -44,13 +55,21 @@ for lang in D.LANGS:
     text = D.load_text(lang)
     with open(os.path.join(D.SRC, f"vrs_{D.VRS[lang]}.json"), encoding="utf-8") as f:
         spec = json.load(f)["maxVerses"]
-    total = sum(len(ch) for b in text.values() for ch in b)
+    total = sum(len(ch) for c, b in text.items() if not BY_CODE[c]["dc"] for ch in b)
+    dc_total = sum(len(ch) for c, b in text.items() if BY_CODE[c]["dc"] for ch in b)
     check(total == EXPECTED_TOTAL[lang], f"{lang}: {total} verses, expected {EXPECTED_TOTAL[lang]}")
+    check(dc_total == EXPECTED_DC_TOTAL[lang], f"{lang}: {dc_total} non-canonical verses, expected {EXPECTED_DC_TOTAL[lang]}")
+    check({c: len(b) for c, b in text.items() if BY_CODE[c]["dc"]} == EXPECTED_DC_CHAPTERS[lang], f"{lang}: non-canonical chapter counts differ")
     for b in BOOKS:
+        if b["code"] not in text:
+            check(b["code"] in (EN_MISSING if lang == "en" else RU_MISSING), f"{lang}: {b['code']} missing")
+            continue
         chs = text[b["code"]]
-        check(len(chs) == len(spec[b["code"]]), f"{lang} {b['code']}: {len(chs)} chapters vs spec {len(spec[b['code']])}")
+        in_spec = not b["dc"]
+        if in_spec:
+            check(len(chs) == len(spec[b["code"]]), f"{lang} {b['code']}: {len(chs)} chapters vs spec {len(spec[b['code']])}")
         for ci, ch in enumerate(chs, start=1):
-            if (b["code"], ci) not in KNOWN[lang] and ci <= len(spec[b["code"]]):
+            if in_spec and (b["code"], ci) not in KNOWN[lang] and ci <= len(spec[b["code"]]):
                 check(len(ch) == int(spec[b["code"]][ci - 1]),
                       f"{lang} {b['code']} {ci}: {len(ch)} verses vs spec {spec[b['code']][ci - 1]}")
             for vi, v in enumerate(ch, start=1):
@@ -58,24 +77,35 @@ for lang in D.LANGS:
                 check(v.strip(), f"{ref}: empty")
                 check(not re.search(r"[<>{}`¶\\|]", v), f"{ref}: stray markup {v[:60]!r}")
                 if lang == "ru":
-                    check(not re.search(r"[A-Za-z]", v), f"{ref}: Latin letters in Russian text {v[:60]!r}")
+                    if b["dc"]:  # editorial Latin glosses ("perfect.", "LXX") are real; look-alike mixes are not
+                        check(not re.search(r"\b(?=\w*[A-Za-z])(?=\w*[А-Яа-яЁё])\w+", v), f"{ref}: mixed Latin/Cyrillic word {v[:60]!r}")
+                    else:
+                        check(not re.search(r"[A-Za-z]", v), f"{ref}: Latin letters in Russian text {v[:60]!r}")
                 else:
                     check(not re.search(r"[А-Яа-яЁё]", v), f"{ref}: Cyrillic in English text {v[:60]!r}")
                 # glued words like "каксамого" (the old thiagobodruk text had these)
                 check(not re.search(r"[а-яё]{25,}", v, re.I), f"{ref}: suspiciously long word {v[:60]!r}")
                 check(not re.search(r"[а-яё][,;:!?][а-яё]", v, re.I), f"{ref}: missing space after punctuation {v[:60]!r}")
-    print(f"  {lang}: {total} verses")
+    print(f"  {lang}: {total} verses + {dc_total} non-canonical")
 
 # ── versification mapping ────────────────────────────────────────────────────
 section("verse mapping ru <-> en")
 for src, dst in (("ru", "en"), ("en", "ru")):
     text = D.load_text(src)
-    n = missing = roundtrip_bad = 0
+    n = missing = roundtrip_bad = dc_n = dc_mapped = 0
     for b in BOOKS:
+        if b["code"] not in text:
+            continue
         for ci, ch in enumerate(text[b["code"]], start=1):
             for vi in range(1, len(ch) + 1):
-                n += 1
                 m = D.map_ref(b["code"], ci, vi, src, dst)
+                if b["dc"]:  # numbering differs a lot (Sirach); counted apart, only checked for validity
+                    dc_n += 1
+                    dc_mapped += m is not None
+                    if m is not None:
+                        check(D.verse_exists(dst, *m), f"map {src} {b['code']} {ci}:{vi} -> {m} does not exist")
+                    continue
+                n += 1
                 if m is None:
                     missing += 1
                     continue
@@ -86,13 +116,16 @@ for src, dst in (("ru", "en"), ("en", "ru")):
     # merged/split verses (psalm titles, Rom 14/16 ...) make a few round trips lossy
     check(missing < 30, f"{src}->{dst}: {missing} verses without a counterpart")
     check(roundtrip_bad < 400, f"{src}->{dst}: {roundtrip_bad} verses don't round-trip")
-    print(f"  {src}->{dst}: {n} verses, {missing} without counterpart, {roundtrip_bad} lossy round trips")
+    print(f"  {src}->{dst}: {n} verses, {missing} without counterpart, {roundtrip_bad} lossy round trips;"
+          f" non-canonical: {dc_mapped}/{dc_n} mapped")
 
 for (code, c, v, src), want in {
     ("PSA", 22, 1, "ru"): ("PSA", 23, 1), ("PSA", 9, 22, "ru"): ("PSA", 10, 1),
     ("ROM", 14, 24, "ru"): ("ROM", 16, 25), ("JON", 2, 1, "ru"): ("JON", 1, 17),
     ("PSA", 23, 1, "en"): ("PSA", 22, 1), ("MAT", 5, 44, "en"): ("MAT", 5, 44),
     ("1KI", 1, 1, "en"): ("1KI", 1, 1),
+    ("LJE", 1, 2, "ru"): ("BAR", 6, 2), ("BAR", 6, 2, "en"): ("LJE", 1, 2),
+    ("1MA", 1, 1, "ru"): ("1MA", 1, 1), ("TOB", 3, 1, "en"): ("TOB", 3, 1),
 }.items():
     got = D.map_ref(code, c, v, src, "en" if src == "ru" else "ru")
     check(got == want, f"map {src} {code} {c}:{v}: got {got}, want {want}")
@@ -104,7 +137,9 @@ if not check(os.path.isfile(os.path.join(OUT, "data", "books.json")), "books.jso
     sys.exit(1)
 with open(os.path.join(OUT, "data", "books.json"), encoding="utf-8") as f:
     meta = json.load(f)
-check(len(meta["books"]) == 66, "books.json: not 66 books")
+check(len(meta["books"]) == 94, "books.json: not 94 books")
+check(meta["order"]["ru"][66:] == [b["code"] for b in BOOKS[66:] if b["code"] not in RU_MISSING], "ru order: non-canonical books should come last")
+check(not set(meta["order"]["en"]) & EN_MISSING and not set(meta["order"]["ru"]) & RU_MISSING, "order: has books the translation lacks")
 check(meta["order"]["ru"].index("JAS") == meta["order"]["ru"].index("ACT") + 1, "ru order: James should follow Acts")
 by_slug = {b["slug"]: b for b in meta["books"]}
 

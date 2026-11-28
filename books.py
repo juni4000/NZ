@@ -4,7 +4,15 @@ URL slug, display names in both languages, and aliases for reference parsing.
 
 Order of BOOKS is the KJV/Protestant order (also the order of the source
 texts). RU_ORDER is the Synodal order, where the catholic epistles follow Acts.
+
+After the 66 canonical books come 26 non-canonical books, group "dc": the 11
+"неканонические" books of the Synodal Bible / KJV Apocrypha, more deuterocanon
+(additions to Esther/Daniel, Manasseh, Psalm 151, 4 Maccabees), pseudepigrapha
+(Enoch, Jubilees) and apostolic fathers. They are listed last so that the canon
+keeps its order. Some exist in one language only (EN_MISSING, RU_MISSING).
 """
+
+import re
 
 # code, osis, slug, en name, en short, ru name, ru short, extra aliases
 _RAW = [
@@ -74,7 +82,42 @@ _RAW = [
     ("3JN", "3John", "3-john", "3 John", "3 John", "3-е Иоанна", "3 Ин", "3jn 3jo 3jhn 3john 3иоанна 3ин 3иоан"),
     ("JUD", "Jude", "jude", "Jude", "Jude", "Послание Иуды", "Иуд", "jud jd иуды иуда"),
     ("REV", "Rev", "revelation", "Revelation", "Rev", "Откровение", "Откр", "re rv apocalypse откровение апокалипсис апок"),
+    # ── non-canonical books (Synodal numbering of names; KJV Apocrypha on the English side) ──
+    ("1ES", "1Esd", "1-esdras", "1 Esdras", "1 Esd", "2-я Ездры", "2 Езд", "1esd 1esdras 2ездры 2езд 2ез"),
+    ("TOB", "Tob", "tobit", "Tobit", "Tob", "Товит", "Тов", "tb tobias товита товия"),
+    ("JDT", "Jdt", "judith", "Judith", "Jdt", "Иудифь", "Иудиф", "jdth judit иудифи"),
+    ("WIS", "Wis", "wisdom-of-solomon", "Wisdom of Solomon", "Wis", "Премудрость Соломона", "Прем", "ws wisdom wisofsol премудрость премудростисоломона премудр"),
+    ("SIR", "Sir", "sirach", "Sirach", "Sir", "Премудрость Иисуса, сына Сирахова", "Сир", "ecclus ecclesiasticus сирах сираха сирахова"),
+    ("BAR", "Bar", "baruch", "Baruch", "Bar", "Книга пророка Варуха", "Вар", "варух варуха"),
+    ("LJE", "EpJer", "letter-of-jeremiah", "Letter of Jeremiah", "Ep Jer", "Послание Иеремии", "Посл Иер", "epjer letterofjeremiah letjer послиер посланиеиеремии"),
+    ("1MA", "1Macc", "1-maccabees", "1 Maccabees", "1 Macc", "1-я Маккавейская", "1 Макк", "1ma 1mac 1macc 1maccabees 1маккавейская 1макк 1мак"),
+    ("2MA", "2Macc", "2-maccabees", "2 Maccabees", "2 Macc", "2-я Маккавейская", "2 Макк", "2ma 2mac 2macc 2maccabees 2маккавейская 2макк 2мак"),
+    ("3MA", "3Macc", "3-maccabees", "3 Maccabees", "3 Macc", "3-я Маккавейская", "3 Макк", "3ma 3mac 3macc 3maccabees 3маккавейская 3макк 3мак"),
+    ("4ES", "2Esd", "2-esdras", "2 Esdras", "2 Esd", "3-я Ездры", "3 Езд", "2esd 2esdras 3ездры 3езд 3ез"),
+    # more deuterocanon (Greek Bible / Orthodox); no Synodal text of the additions to Esther, Daniel, Psalm 151
+    ("ESG", "AddEsth", "additions-to-esther", "Additions to Esther", "Add Esth", "Дополнения к книге Есфири", "Доп Есф", "esg addesth restofesther дополнениякесфири допесф"),
+    ("S3Y", "PrAzar", "prayer-of-azariah", "Prayer of Azariah and Song of the Three", "Pr Azar", "Молитва Азарии и песнь трёх отроков", "Азар", "s3y pra prazar songofthreechildren молитваазарии песньтрехотроков"),
+    ("SUS", "Sus", "susanna", "Susanna", "Sus", "Сусанна", "Сус", "susanna сусанны"),
+    ("BEL", "Bel", "bel-and-the-dragon", "Bel and the Dragon", "Bel", "Вил и дракон", "Вил", "belandthedragon виля вилидракон"),
+    ("MAN", "PrMan", "prayer-of-manasseh", "Prayer of Manasseh", "Pr Man", "Молитва Манассии", "Мол Ман", "man prman prayerofmanasses молитваманассии молман"),
+    ("PS2", "Ps151", "psalm-151", "Psalm 151", "Ps 151", "Псалом 151", "Пс 151", "ps2 ps151 psalm151 пс151 псалом151"),
+    ("4MA", "4Macc", "4-maccabees", "4 Maccabees", "4 Macc", "4-я Маккавейская", "4 Макк", "4ma 4mac 4macc 4maccabees 4маккавейская 4макк 4мак"),
+    # ── pseudepigrapha ──
+    ("ENO", "1En", "1-enoch", "1 Enoch", "1 En", "Книга Еноха", "Ен", "eno enoch 1enoch 1en енох еноха книгаеноха"),
+    ("JUB", "Jub", "jubilees", "Jubilees", "Jub", "Книга Юбилеев", "Юб", "jubilees littlegenesis юбилеев юбилеи малоебытие"),
+    ("SSJ", "SecSupper", "secret-supper", "Secret Supper, Questions of John, unofficial translation", "Secret Supper", "Тайная книга Иоанна, Вопросы Иоанна, неофициальный перевод", "Тайн кн Иоан", "secretsupper interrogatioiohannis questionsofjohn secretbookofjohn тайнаякнигаиоанна тайнаявечеря вопросыиоанна"),
+    ("SSR", "SecSupperDiff", "secret-supper-diff", "Secret Supper, Russian text with divergences marked", "Secret Supper diff", "Тайная книга Иоанна, красным расхождения с латинским текстом, зелёным недостающее в русском", "Тайн кн Иоан расх.", "secretsupperdiff тайнаякнигаиоаннарасхождения"),
+    # ── apostolic fathers ──
+    ("DID", "Did", "didache", "Didache", "Did", "Дидахе", "Дид", "didache учениедвенадцатиапостолов дидахи"),
+    ("BRN", "Barn", "barnabas", "Epistle of Barnabas", "Barn", "Послание Варнавы", "Варн", "barn barnabas варнавы варнава"),
+    ("1CL", "1Clem", "1-clement", "1 Clement", "1 Clem", "1-е послание Климента", "1 Клим", "1clem 1clement 1климента 1клим"),
+    ("2CL", "2Clem", "2-clement", "2 Clement", "2 Clem", "2-е послание Климента", "2 Клим", "2clem 2clement 2климента 2клим"),
+    ("HER", "Herm", "shepherd-of-hermas", "Shepherd of Hermas", "Herm", "Пастырь Ерма", "Ерм", "herm hermas shepherd ерма ерм пастырьермы"),
+    # ── about the Barbelo-Gnostic teaching behind the Apocryphon of John (whose own text has no free translation) ──
+    ("IRE", "IrenHaer", "irenaeus-against-heresies-1-29", "Irenaeus, Against Heresies I.29", "Iren Haer 1.29", "Ириней Лионский. Против ересей, I.29 (барбелиты)", "Ириней", "irenaeus ириней иринея противересей adversushaereses"),
 ]
+
+N_CANON = 66
 
 RU_ORDER_NT = [
     "MAT", "MRK", "LUK", "JHN", "ACT", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD",
@@ -84,18 +127,20 @@ RU_ORDER_NT = [
 
 def norm_alias(s):
     """Lowercase, ё->е, drop spaces/dots/hyphens and ordinal suffixes (1-е, 2-я)."""
-    import re
     s = s.lower().replace("ё", "е")
     s = re.sub(r"^([1-4])\s*-?\s*(?:е|я|ое|ая|ое)?\s*(?=[^\d\s.-])", r"\1", s)
     s = re.sub(r"^(i{1,3}|iv)\s+", lambda m: str(len(m.group(1)) if m.group(1) != "iv" else 4), s)
-    return re.sub(r"[\s.\-]", "", s)
+    return re.sub(r"[\s.,\-]", "", s)
 
 
 BOOKS = []
 for i, (code, osis, slug, en, en_short, ru, ru_short, extra) in enumerate(_RAW):
     aliases = {norm_alias(a) for a in (code, osis, slug, en, en_short, ru, ru_short, *extra.split())}
+    # "ps151" / "s3y" cannot be told apart from "Ps 151" (psalm 151) by the reference parser
+    aliases = {a for a in aliases if not re.match(r"\D+\d", a)}
     BOOKS.append({
-        "code": code, "osis": osis, "slug": slug, "idx": i, "nt": i >= 39,
+        "code": code, "osis": osis, "slug": slug, "idx": i, "nt": 39 <= i < N_CANON, "dc": i >= N_CANON,
+        "grp": "ot" if i < 39 else "nt" if i < N_CANON else "dc",
         "en": en, "en_short": en_short, "ru": ru, "ru_short": ru_short,
         "aliases": sorted(aliases),
     })
@@ -103,10 +148,16 @@ for i, (code, osis, slug, en, en_short, ru, ru_short, extra) in enumerate(_RAW):
 BY_CODE = {b["code"]: b for b in BOOKS}
 BY_OSIS = {b["osis"]: b for b in BOOKS}
 BY_SLUG = {b["slug"]: b for b in BOOKS}
-RU_ORDER = [b["code"] for b in BOOKS[:39]] + RU_ORDER_NT
-EN_ORDER = [b["code"] for b in BOOKS]
+DC_CODES = [b["code"] for b in BOOKS[N_CANON:]]
+# Books a translation does not have at all. The KJV prints the Letter of Jeremiah as Baruch 6;
+# the Synodal Bible has no additions to Esther/Daniel or Psalm 151 and no Russian text of the
+# apostolic fathers/Jubilees was available (see sources/fetch_extra.py for what is covered).
+EN_MISSING = {"LJE", "JUB", "SSR"}
+RU_MISSING = {"ESG", "PS2", "1CL", "2CL", "HER", "IRE"}
+RU_ORDER = [c for c in [b["code"] for b in BOOKS[:39]] + RU_ORDER_NT + DC_CODES if c not in RU_MISSING]
+EN_ORDER = [b["code"] for b in BOOKS if b["code"] not in EN_MISSING]
 
-assert len(BOOKS) == 66 and sorted(RU_ORDER) == sorted(EN_ORDER)
+assert len(BOOKS) == 94 and sorted(RU_ORDER) == sorted(set(b["code"] for b in BOOKS) - RU_MISSING)
 
 _alias_owner = {}
 for b in BOOKS:

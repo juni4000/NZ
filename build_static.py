@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the static site for 1bitclaw.com/bible (whole Bible, ru Synodal + en KJV).
+Build the static site for 1bitclaw.com/bible (whole Bible incl. non-canonical books, ru Synodal + en KJV).
 
 Output (default ../1bitclaw/deploy/bible):
   index.html, en/index.html                    home pages
@@ -34,12 +34,12 @@ OTHER = {"ru": "en", "en": "ru"}
 UI = {
     "ru": {"site": "Библия", "site_full": "Библия — Синодальный перевод", "other_short": "EN",
            "chapter": "Глава", "psalm": "Псалом", "prev": "← Предыдущая", "next": "Следующая →",
-           "ot": "Ветхий Завет", "nt": "Новый Завет", "translation": "Синодальный перевод",
+           "ot": "Ветхий Завет", "nt": "Новый Завет", "dc": "Неканонические книги и апокрифы", "translation": "Синодальный перевод",
            "home_desc": "Библия онлайн: Синодальный перевод и King James Version, поиск по смыслу и точному тексту, "
                         "перекрёстные ссылки, параллельное чтение, закладки, работа офлайн."},
     "en": {"site": "Bible", "site_full": "Bible — King James Version", "other_short": "RU",
            "chapter": "Chapter", "psalm": "Psalm", "prev": "← Previous", "next": "Next →",
-           "ot": "Old Testament", "nt": "New Testament", "translation": "King James Version",
+           "ot": "Old Testament", "nt": "New Testament", "dc": "Apocrypha & non-canonical", "translation": "King James Version",
            "home_desc": "Read the Bible online: King James Version and Russian Synodal, search by meaning or exact words, "
                         "cross-references, parallel reading, bookmarks, offline."},
 }
@@ -59,7 +59,9 @@ def chapter_path(lang, code, c):
 
 
 def fmt_verse(text):
-    return re.sub(r"\[([^\]]+)\]", r"<i>\1</i>", html.escape(text, quote=False))
+    s = re.sub(r"\[([^\]]+)\]", r"<i>\1</i>", html.escape(text, quote=False))
+    return s.replace("⟦", '<span class="diff">').replace("⟧", "</span>") \
+        .replace("⟪", '<span class="add">').replace("⟫", "</span>")  # SSR: divergences red, James-only text green
 
 
 def write(path, content, binary=False):
@@ -76,6 +78,8 @@ def build_id():
     h = hashlib.sha256()
     for d in (WEB, D.SRC):
         for fn in sorted(os.listdir(d)):
+            if os.path.isdir(os.path.join(d, fn)):
+                continue  # sources/ru_dc_raw: raw downloads, russyn_dc_vpl.txt is derived from them
             with open(os.path.join(d, fn), "rb") as f:
                 h.update(fn.encode() + f.read())
     for fn in ("build_static.py", "bible_data.py", "books.py"):
@@ -117,8 +121,8 @@ def main():
     dump(os.path.join(out, "data", "books.json"), {
         "build": build,
         "order": ORDER,
-        "books": [{**{k: b[k] for k in ("code", "slug", "nt", "en", "en_short", "ru", "ru_short", "aliases")},
-                   "ch": {lang: len(text[lang][b["code"]]) for lang in D.LANGS}} for b in BOOKS],
+        "books": [{**{k: b[k] for k in ("code", "slug", "nt", "grp", "en", "en_short", "ru", "ru_short", "aliases")},
+                   "ch": {lang: len(text[lang].get(b["code"], ())) for lang in D.LANGS}} for b in BOOKS],
     })
 
     urls = []
@@ -171,13 +175,13 @@ def main():
                 files += 1
 
         # home page
-        nt_start = order.index("MAT")
         def grid(codes):
             return "".join(
                 f'<div class="book" data-code="{c}"><a class="book-name" href="{chapter_path(lang, c, 1)}">{html.escape(name(c, lang))}</a>'
                 f'<span class="book-ch">{len(text[lang][c])}</span></div>' for c in codes)
-        content = (f'<section class="testament"><h2>{ui["ot"]}</h2><div class="books">{grid(order[:nt_start])}</div></section>'
-                   f'<section class="testament"><h2>{ui["nt"]}</h2><div class="books">{grid(order[nt_start:])}</div></section>')
+        content = "".join(
+            f'<section class="testament"><h2>{ui[g]}</h2><div class="books">{grid([c for c in order if BY_CODE[c]["grp"] == g])}</div></section>'
+            for g in ("ot", "nt", "dc"))
         alts = [("ru", prefix("ru")), ("en", prefix("en")), ("x-default", prefix("ru"))]
         write(os.path.join(out, prefix(lang)[len(BASE):], "index.html"),
               page(lang, ui["site_full"], ui["home_desc"], prefix(lang), alts, content))

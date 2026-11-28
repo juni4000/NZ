@@ -23,7 +23,7 @@ MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
 def plain(text):
-    return re.sub(r"[\[\]]", "", text)  # KJV marks supplied words with [ ]
+    return re.sub(r"[\[\]⟦⟧⟪⟫]", "", text)  # KJV marks supplied words with [ ]; ⟦ ⟧ = SSR divergences
 
 
 if __name__ == "__main__":
@@ -32,7 +32,8 @@ if __name__ == "__main__":
     for lang in langs:
         text = D.load_text(lang)
         rows = [[b["code"], ci, vi, plain(t)]
-                for b in BOOKS
+                for b in BOOKS if b["code"] in text and b["code"] != "SSR"  # SSR duplicates SSJ with markup;
+                # a translation may lack a book (EN: 3 Maccabees)
                 for ci, ch in enumerate(text[b["code"]], start=1)
                 for vi, t in enumerate(ch, start=1)]
         emb = model.encode([r[3] for r in rows], batch_size=128, show_progress_bar=True,

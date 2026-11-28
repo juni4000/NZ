@@ -37,6 +37,8 @@ async function test(name, fn) {
     }
 }
 
+const openTree = (page) => page.evaluate(() => document.querySelectorAll('#scope-tree details').forEach((d) => { d.open = true; }));
+
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const title = (p) => p.locator('.chapter-head h1').innerText();
 
@@ -44,12 +46,13 @@ const title = (p) => p.locator('.chapter-head h1').innerText();
     browser = await chromium.launch();
     console.log(`e2e against ${BASE}`);
 
-    await test('home lists 66 books in Synodal order', async () => {
+    await test('home lists 66 canonical + 22 non-canonical books in Synodal order', async () => {
         const { page, ctx } = await newPage();
         await page.goto(BASE + '/bible/');
         await page.waitForSelector('#search-form');
         const names = await page.locator('.book .book-name').allInnerTexts();
-        assert(names.length === 66, `books: ${names.length}`);
+        assert(names.length === 88, `books: ${names.length}`);
+        assert(names.indexOf('Откровение') === 65 && names[66] === '2-я Ездры', 'non-canonical books should follow Revelation');
         assert(names[names.indexOf('Деяния апостолов') + 1] === 'Послание Иакова', 'James should follow Acts');
         assert(page.errors.length === 0, page.errors.join('; '));
         await ctx.close();
@@ -116,14 +119,117 @@ const title = (p) => p.locator('.chapter-head h1').innerText();
         const before = await page.locator('.result-list li').count();
         await page.click('.more-btn');
         await page.waitForFunction((n) => document.querySelectorAll('.result-list li').length > n, before);
-        await page.selectOption('#scope', 'JHN');
+        await page.click('#scope-btn');
+        await page.click('#scope-none');
+        await openTree(page);
+        await page.check('[data-scope-book="JHN"]');
+        await page.click('#scope-done');
         await page.waitForFunction(() => new URL(location.href).searchParams.get('scope') === 'JHN');
         await page.waitForSelector('.result-list li');
         const refs = await page.locator('.result-ref').allInnerTexts();
         assert(refs.every((r) => r.startsWith('Ин ')), 'scope JHN leaked: ' + refs.slice(0, 3));
         await page.reload();
         await page.waitForSelector('.result-list li');
-        assert(await page.locator('#scope').inputValue() === 'JHN', 'scope not restored from URL');
+        assert((await page.locator('#scope-sum').innerText()).includes('Ин'), 'scope not restored from URL');
+        await page.click('#scope-btn');
+        assert(await page.locator('[data-scope-book="JHN"]').isVisible(), 'a group with selected books should be open');
+        assert(await page.locator('[data-scope-book="JHN"]').isChecked() && !(await page.locator('[data-scope-book="MAT"]').isChecked()), 'tree does not show the saved scope');
+        assert(page.errors.length === 0, page.errors.join('; '));
+        await ctx.close();
+    });
+
+    await test('scope tree: multiselect across testaments and non-canonical books', async () => {
+        const { page, ctx } = await newPage();
+        await page.goto(BASE + '/bible/?q=' + encodeURIComponent('Господь') + '&mode=text');
+        await page.waitForSelector('.result-list li');
+        await page.click('#scope-btn');
+        assert(await page.locator('#scope-tree [data-scope-book="TOB"]').count() === 1, 'no Tobit in the tree');
+        // group box selects/deselects its books and shows the partly-selected state
+        await page.click('#scope-none');
+        await openTree(page);
+        await page.check('[data-scope-group="GEN EXO LEV NUM DEU"]'); // Law
+        assert(await page.locator('[data-scope-book="LEV"]').isChecked(), 'group did not select its books');
+        await page.uncheck('[data-scope-book="LEV"]');
+        assert(await page.locator('[data-scope-group="GEN EXO LEV NUM DEU"]').evaluate((e) => e.indeterminate), 'group not indeterminate');
+        await page.check('[data-scope-book="PSA"]');
+        await page.check('[data-scope-book="TOB"]');
+        await page.click('#scope-done');
+        await page.waitForFunction(() => new URL(location.href).searchParams.get('scope') === 'GEN,EXO,NUM,DEU,PSA,TOB');
+        await page.waitForSelector('.result-list li');
+        const codes = new Set((await page.locator('.result-ref').allInnerTexts()).map((r) => r.split(/\s\d/)[0]));
+        assert([...codes].every((c) => ['Быт', 'Исх', 'Чис', 'Втор', 'Пс', 'Тов'].includes(c)), 'unexpected books in results: ' + [...codes]);
+        // whole testament collapses into its short token, and "all" into no param
+        await page.click('#scope-btn');
+        await page.click('#scope-none');
+        await page.check('[data-scope-group$="REV"][data-scope-group^="MAT"]');
+        await page.check('[data-scope-group^="1ES"][data-scope-group$="BRN"]'); // the whole non-canonical node (ru: ends with Barnabas)
+        await page.click('#scope-done');
+        await page.waitForFunction(() => new URL(location.href).searchParams.get('scope') === 'nt,dc');
+        await page.click('#scope-btn');
+        await page.click('#scope-all');
+        await page.click('#scope-done');
+        await page.waitForFunction(() => !new URL(location.href).searchParams.has('scope'));
+        assert(page.errors.length === 0, page.errors.join('; '));
+        await ctx.close();
+    });
+
+    await test('non-canonical books: Russian and English, home page, reading, parallel', async () => {
+        const { page, ctx } = await newPage();
+        await page.goto(BASE + '/bible/');
+        assert(await page.locator('.book-name', { hasText: 'Товит' }).count() === 1, 'Tobit not on the ru home page');
+        assert(await page.locator('.book-name', { hasText: '3-я Маккавейская' }).count() === 1, '3 Maccabees not on the ru home page');
+        await page.fill('#q', 'Тов 1:1');
+        await page.press('#q', 'Enter');
+        await page.waitForFunction(() => location.pathname === '/bible/tobit/1/');
+        await page.waitForSelector('#v1');
+        assert((await page.locator('#v1').innerText()).includes('Книга сказаний Товита'), 'Tobit text');
+        await page.goto(BASE + '/bible/en/');
+        assert(await page.locator('.book-name', { hasText: 'Tobit' }).count() === 1, 'Tobit not on the en home page');
+        assert(await page.locator('.book-name', { hasText: '3 Maccabees' }).count() === 1, '3 Maccabees (WEB) missing on the en home page');
+        assert(await page.locator('.book-name', { hasText: '1 Enoch' }).count() === 1, 'Enoch not on the en home page');
+        assert(await page.locator('.book-name', { hasText: 'Jubilees' }).count() === 0, 'en must not list Jubilees (Russian only)');
+        await page.goto(BASE + '/bible/en/baruch/6/');
+        await page.waitForSelector('#v2');
+        await page.click('#lang-toggle');
+        await page.waitForFunction(() => location.pathname.startsWith('/bible/letter-of-jeremiah/1/'));
+        assert(page.errors.length === 0, page.errors.join('; '));
+        await ctx.close();
+    });
+
+    await test('pinch zoom shrinks the text and far out it flows into two columns', async () => {
+        const { page, ctx } = await newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+        await page.goto(BASE + '/bible/psalms/23/');
+        await page.waitForSelector('#v1');
+        const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.chapter')).fontSize));
+        const cols = () => page.evaluate(() => getComputedStyle(document.querySelector('.chapter')).columnCount);
+        const s0 = await size();
+        assert(s0 === 18 && (await cols()) !== '2', 'start state');
+        // two fingers moving together: distance 200 -> 120 (x0.6)
+        const pinch = (d0, d1) => page.evaluate(([a, b]) => {
+            const mk = (x, y, id) => new Touch({ identifier: id, target: document.querySelector('#v2'), clientX: x, clientY: y });
+            const fire = (type, d) => {
+                const touches = [mk(195 - d / 2, 300, 1), mk(195 + d / 2, 300, 2)];
+                document.querySelector('#v2').dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : touches, targetTouches: touches, changedTouches: touches, bubbles: true, cancelable: true }));
+            };
+            fire('touchstart', a);
+            for (let i = 1; i <= 5; i++) fire('touchmove', a + (b - a) * i / 5);
+            fire('touchend', b);
+        }, [d0, d1]);
+        await pinch(200, 120);
+        const s1 = await size();
+        assert(s1 > 9 && s1 < 12, 'font after pinch in: ' + s1);
+        assert(await cols() === '2', 'expected two columns at ' + s1 + 'px, got ' + (await cols()));
+        const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bible.settings')).font);
+        assert(Math.abs(saved - s1) < 0.6, 'zoom not saved: ' + saved);
+        await page.reload();
+        await page.waitForSelector('#v1');
+        assert(await cols() === '2', 'two columns lost after reload');
+        await pinch(120, 260); // spread: bigger again, back to one column
+        const s2 = await size();
+        assert(s2 > 18 && await cols() !== '2', 'spread should enlarge and drop to one column: ' + s2 + ' / ' + (await cols()));
+        // limits
+        await pinch(300, 10);
+        assert((await size()) >= 8, 'below the minimum');
         assert(page.errors.length === 0, page.errors.join('; '));
         await ctx.close();
     });

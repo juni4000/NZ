@@ -23,6 +23,7 @@
             var dark = s.theme ? s.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
             if (s.font) document.documentElement.style.setProperty('--verse-size', s.font + 'px');
+            if (s.font && s.font <= 13) document.documentElement.classList.add('cols2'); // = COLS_AT in app.js
         } catch (e) {}
     </script>
 </head>

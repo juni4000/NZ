@@ -52,7 +52,7 @@ check("https://1bitclaw.com/bible/" in sm, "main sitemap lacks /bible/")
 
 status, xml, _ = fetch(ORIGIN + "/bible/sitemap.xml")
 locs = [u.replace("https://1bitclaw.com", ORIGIN) for u in re.findall(r"<loc>([^<]+)</loc>", xml)]
-check(len(locs) == 2380, f"bible sitemap: {len(locs)} URLs")
+check(len(locs) == 3257, f"bible sitemap: {len(locs)} URLs")
 
 
 def page_ok(url):
@@ -70,7 +70,7 @@ print(f"· {len(locs)} sitemap pages checked, {len(bad)} failed")
 
 s, b, _ = fetch(ORIGIN + "/bible/data/books.json")
 meta = json.loads(b) if s == 200 else {"books": []}
-check(len(meta["books"]) == 66, "books.json")
+check(len(meta["books"]) == 94, "books.json")
 sample = random.Random(1).sample([(lang, bk["slug"], c) for bk in meta["books"] for lang in ("ru", "en")
                                   for c in range(1, bk["ch"][lang] + 1)], 200)
 

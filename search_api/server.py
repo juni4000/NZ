@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-Search API for 1bitclaw.com/bible (whole Bible, ru Synodal + en KJV).
+Search API for 1bitclaw.com/bible (whole Bible incl. non-canonical books, ru Synodal + en KJV).
 
 The site itself is static (Cloudflare Pages); only search needs a server.
 
-  GET /search?q=...&lang=ru|en&mode=sem|text&scope=all|ot|nt|<BOOK>&n=20&offset=0
+  GET /search?q=...&lang=ru|en&mode=sem|text&scope=all|ot|nt|dc|<BOOK>[,...]&n=20&offset=0
+      scope is "all" or a comma-separated list of groups (ot, nt, dc = non-canonical)
+      and/or USFM book codes (GEN,PSA,JHN,TOB ...); the union is searched.
       -> {"results": [{code, c, v, text, relevance?}], "total": N, "mode": ...}
   GET /health -> {"ok": true, "verses": {...}}
 
@@ -39,7 +41,8 @@ ALLOWED_ORIGINS = set(os.environ.get(
 MAX_N = 50
 MAX_QUERY = 300
 MAX_OFFSET = 1000
-NT_START = "MAT"
+NT_START, NT_END = "MAT", "REV"  # books after REV are the non-canonical ones
+MAX_SCOPE_TOKENS = 100
 STEM_LEN = 5
 STEM_WEIGHT = 0.4
 
@@ -61,8 +64,8 @@ class Corpus:
         assert len(self.rows) == len(self.emb)
         self.codes = np.array([r[0] for r in self.rows])
         self.order = list(dict.fromkeys(self.codes.tolist()))
-        nt = self.order.index(NT_START)
-        self.ot_codes, self.nt_codes = self.order[:nt], self.order[nt:]
+        nt, dc = self.order.index(NT_START), self.order.index(NT_END) + 1
+        self.groups = {"ot": self.order[:nt], "nt": self.order[nt:dc], "dc": self.order[dc:]}
         self.words = [" " + " ".join(norm(r[3])) + " " for r in self.rows]
         index = {}
         for i, r in enumerate(self.rows):
@@ -71,13 +74,17 @@ class Corpus:
         self.stem_index = {k: np.array(v, dtype=np.int32) for k, v in index.items()}
 
     def mask(self, scope):
-        if scope == "ot":
-            return np.isin(self.codes, self.ot_codes)
-        if scope == "nt":
-            return np.isin(self.codes, self.nt_codes)
-        if scope in self.order:
-            return self.codes == scope
-        return None
+        """Boolean row mask for a scope string, or None for "search everything"."""
+        codes = set()
+        for tok in scope.split(",")[:MAX_SCOPE_TOKENS]:
+            tok = tok.strip()
+            if tok == "all":
+                return None
+            if tok in self.groups:
+                codes.update(self.groups[tok])
+            elif tok in self.order:
+                codes.add(tok)
+        return np.isin(self.codes, list(codes)) if codes else None
 
 
 print("Loading model and embeddings...", flush=True)
@@ -158,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
         query = p.get("q", "").strip()[:MAX_QUERY]
         corpus = DATA.get(p.get("lang"), DATA["ru"])
         mode = "text" if p.get("mode") == "text" else "sem"
-        scope = p.get("scope", "all")
+        scope = p.get("scope", "all")[:600]
         try:
             n = min(max(int(p.get("n", 20)), 1), MAX_N)
             offset = min(max(int(p.get("offset", 0)), 0), MAX_OFFSET)
