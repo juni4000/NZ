@@ -46,12 +46,12 @@ const title = (p) => p.locator('.chapter-head h1').innerText();
     browser = await chromium.launch();
     console.log(`e2e against ${BASE}`);
 
-    await test('home lists 66 canonical + 22 non-canonical books in Synodal order', async () => {
+    await test('home lists 66 canonical + 23 non-canonical books in Synodal order', async () => {
         const { page, ctx } = await newPage();
         await page.goto(BASE + '/bible/');
         await page.waitForSelector('#search-form');
         const names = await page.locator('.book .book-name').allInnerTexts();
-        assert(names.length === 88, `books: ${names.length}`);
+        assert(names.length === 89, `books: ${names.length}`);
         assert(names.indexOf('Откровение') === 65 && names[66] === '2-я Ездры', 'non-canonical books should follow Revelation');
         assert(names[names.indexOf('Деяния апостолов') + 1] === 'Послание Иакова', 'James should follow Acts');
         assert(page.errors.length === 0, page.errors.join('; '));

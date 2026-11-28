@@ -39,12 +39,12 @@ EXPECTED_TOTAL = {"ru": 31169, "en": 31102}  # the 66 canonical books
 # Non-canonical books: {code: chapters}. Counted from the sources. Some exist in one language only
 # (books.EN_MISSING / RU_MISSING); KJV prints the Letter of Jeremiah as Baruch 6 (spec: BAR 6:1-73 = LJE 1:1-73).
 # Where a Russian text has no verse numbers (Jubilees, Didache, Barnabas) a sentence is a verse.
-EXPECTED_DC_TOTAL = {"ru": 9581, "en": 9063}
+EXPECTED_DC_TOTAL = {"ru": 9779, "en": 9261}
 EXPECTED_DC_CHAPTERS = {
     "ru": {"1ES": 9, "TOB": 14, "JDT": 16, "WIS": 19, "SIR": 51, "BAR": 5, "LJE": 1, "1MA": 16, "2MA": 15, "3MA": 7, "4ES": 16,
-           "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "4MA": 18, "ENO": 67, "JUB": 50, "SSJ": 1, "SSR": 1, "DID": 16, "BRN": 21},
+           "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "4MA": 18, "ENO": 67, "JUB": 50, "VIS": 6, "SSJ": 1, "SSR": 1, "DID": 16, "BRN": 21},
     "en": {"1ES": 9, "TOB": 14, "JDT": 16, "WIS": 19, "SIR": 51, "BAR": 6, "1MA": 16, "2MA": 15, "3MA": 7, "4ES": 16,
-           "ESG": 7, "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "PS2": 1, "4MA": 18, "ENO": 108, "SSJ": 1, "DID": 16, "BRN": 21,
+           "ESG": 7, "S3Y": 1, "SUS": 1, "BEL": 1, "MAN": 1, "PS2": 1, "4MA": 18, "ENO": 108, "VIS": 6, "SSJ": 1, "DID": 16, "BRN": 21,
            "1CL": 65, "2CL": 20, "HER": 99, "IRE": 1},
 }
 # Chapters where the text legitimately differs from the spec's max verse:
@@ -137,7 +137,7 @@ if not check(os.path.isfile(os.path.join(OUT, "data", "books.json")), "books.jso
     sys.exit(1)
 with open(os.path.join(OUT, "data", "books.json"), encoding="utf-8") as f:
     meta = json.load(f)
-check(len(meta["books"]) == 94, "books.json: not 94 books")
+check(len(meta["books"]) == 95, "books.json: not 95 books")
 check(meta["order"]["ru"][66:] == [b["code"] for b in BOOKS[66:] if b["code"] not in RU_MISSING], "ru order: non-canonical books should come last")
 check(not set(meta["order"]["en"]) & EN_MISSING and not set(meta["order"]["ru"]) & RU_MISSING, "order: has books the translation lacks")
 check(meta["order"]["ru"].index("JAS") == meta["order"]["ru"].index("ACT") + 1, "ru order: James should follow Acts")

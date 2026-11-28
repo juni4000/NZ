@@ -425,6 +425,17 @@ def sequential(code, rows):
     return out
 
 
+def read_tsv3(name):
+    """chapter<TAB>verse<TAB>text"""
+    rows = []
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                c, v, t = line.rstrip("\n").split("\t", 2)
+                rows.append((int(c), int(v), t.strip()))
+    return rows
+
+
 def read_tsv(name):
     """Hand-prepared single-chapter text: 'verse<TAB>text' per line (Secret Supper: see README)."""
     rows = []
@@ -456,6 +467,7 @@ def main():
         "BRN": by_sentence(parse_ru_paragraphs(ru["BRN"], r"==\s*(\d+)\s*==")),
         **parse_ru_daniel(ru["DAN"]),
     }
+    parsed["VIS"] = read_tsv3("vision_isaiah_ru.tsv")  # my translation of Charles (1919)
     parsed["SSJ"] = read_tsv("secret_supper_ru.tsv")
     parsed["SSR"] = read_tsv("secret_supper_ru_diff.tsv")  # same text, ⟦divergences from James⟧
     for code, rows in parsed.items():
@@ -487,6 +499,8 @@ def main():
     ire = cached("newadvent_irenaeus_ah_1_29.html", lambda: curl(["https://www.newadvent.org/fathers/0103129.htm"]), offline)
     for c, v, t in parse_irenaeus(ire):
         en_rows.append(f"IRE {c}:{v} {t}")
+    for c, v, t in read_tsv3("vision_isaiah_en.tsv"):
+        en_rows.append(f"VIS {c}:{v} {t}")
     for c, v, t in read_tsv("secret_supper_en.tsv"):
         en_rows.append(f"SSJ {c}:{v} {t}")
     with open(os.path.join(HERE, "eng_x_vpl.txt"), "w", encoding="utf-8") as f:

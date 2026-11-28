@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 
 DC_CODES = {"1ES", "TOB", "JDT", "WIS", "SIR", "BAR", "LJE", "1MA", "2MA", "3MA", "4ES", "ESG", "S3Y", "SUS", "BEL", "MAN", "PS2",
-            "4MA", "ENO", "JUB", "SSJ", "DID", "BRN", "1CL", "2CL", "HER", "IRE"}  # everything after Revelation
+            "4MA", "ENO", "JUB", "VIS", "SSJ", "DID", "BRN", "1CL", "2CL", "HER", "IRE"}  # everything after Revelation
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8811").rstrip("/")
 ORIGIN = "https://1bitclaw.com"
 failures = []
@@ -40,7 +40,7 @@ def refs(res):
 
 # health
 h, _, _ = get("/health")
-check(h.get("ok") and h["verses"] == {"ru": 31169 + 9542, "en": 31102 + 9063}, f"health: {h}")
+check(h.get("ok") and h["verses"] == {"ru": 31169 + 9740, "en": 31102 + 9261}, f"health: {h}")
 
 # semantic: the expected verse must be in the top 3
 GOLDEN = [

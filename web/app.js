@@ -33,7 +33,7 @@
         ] },
         { id: 'dc', groups: [
             ['grpDeutero', ['1ES', 'TOB', 'JDT', 'WIS', 'SIR', 'BAR', 'LJE', '1MA', '2MA', '3MA', '4ES', 'ESG', 'S3Y', 'SUS', 'BEL', 'MAN', 'PS2', '4MA']],
-            ['grpPseud', ['ENO', 'JUB', 'SSJ']],
+            ['grpPseud', ['ENO', 'JUB', 'VIS', 'SSJ']],
             ['grpFathers', ['DID', 'BRN', '1CL', '2CL', 'HER', 'IRE']],
         ] },
     ];
