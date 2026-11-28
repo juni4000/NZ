@@ -129,7 +129,7 @@
     const app = () => document.getElementById('app');
 
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const fmtVerse = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<i>$1</i>').replace(/⟦/g, '<span class="diff">').replace(/⟧/g, '</span>').replace(/⟪/g, '<span class="add">').replace(/⟫/g, '</span>'); // KJV supplied words; ⟦…⟧ = divergences (SSR)
+    const fmtVerse = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<i>$1</i>').replace(/⟦/g, '<span class="diff">').replace(/⟧/g, '</span>').replace(/⟪/g, '<span class="add">').replace(/⟫/g, '</span>').replace(/⟮/g, '<span class="note">').replace(/⟯/g, '</span>'); // KJV supplied words; ⟦…⟧ = divergences (SSR)
 
     function bookName(code, lang = S.lang, short = false) {
         const b = S.byCode[code];
@@ -421,7 +421,7 @@
             <section class="panel">
                 <h2>${t('bookmarks')}</h2>
                 ${marks.length ? `<ul class="marks">${marks.map((m) => `<li>
-                    <a href="${chapterUrl(S.lang, m.code, m.c, m.v)}" data-nav><b>${esc(refLabel(m.code, m.c, m.v))}</b> ${esc(m.text.replace(/[⟦⟧⟪⟫]/g, "").slice(0, 120))}${m.text.length > 120 ? '…' : ''}</a>
+                    <a href="${chapterUrl(S.lang, m.code, m.c, m.v)}" data-nav><b>${esc(refLabel(m.code, m.c, m.v))}</b> ${esc(m.text.replace(/[⟦⟧⟪⟫⟮⟯]/g, "").slice(0, 120))}${m.text.length > 120 ? '…' : ''}</a>
                     <button class="icon-btn" data-unmark="${m.lang}|${m.code}|${m.c}|${m.v}" title="${t('unbookmark')}" aria-label="${t('unbookmark')}">×</button>
                 </li>`).join('')}</ul>` : `<p class="muted">${t('noBookmarks')}</p>`}
             </section>

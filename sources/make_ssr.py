@@ -92,6 +92,9 @@ def main():
         for line in f:
             n, t = line.rstrip("\n").split("\t", 1)
             rows[int(n)] = t
+    # the site author's own commentary (green "* ..." lines under the verses on the source page)
+    with open(os.path.join(HERE, "secret_supper_authors_notes.tsv"), encoding="utf-8") as f:
+        notes = [line.rstrip("\n").split("\t", 1) for line in f if line.strip()]
     for n, a, add in ADDS:
         t = rows[n]
         i = t.find(a)
@@ -112,6 +115,8 @@ def main():
             j = k + len(b)
         assert "⟦" not in t[i:j], (n, a, "overlap")
         rows[n] = t[:i] + "⟦" + t[i:j] + "⟧" + t[j:]
+    for n, note in notes:  # ⟮ ⟯ = author's note, shown brown after the verse
+        rows[int(n)] += f" ⟮{note}⟯"
     with open(os.path.join(HERE, "secret_supper_ru_diff.tsv"), "w", encoding="utf-8") as f:
         for n in sorted(rows):
             f.write(f"{n}\t{rows[n]}\n")

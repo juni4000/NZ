@@ -11,6 +11,7 @@
     --hl: #fff3c4;
     --diff: #c62828;
     --add: #2e7d32;
+    --note: #a85a00;
     --mark: #ffe58a;
     --verse-size: 18px;
     --radius: 10px;
@@ -32,6 +33,7 @@
     --hl: #3a3420;
     --diff: #ff6b6b;
     --add: #6fcf8f;
+    --note: #ffb454;
     --mark: #6b5a17;
     color-scheme: dark;
 }
@@ -251,3 +253,4 @@ body.reading .chapter { line-height: 1.8; }
 /* Secret Supper (SSR): passages with no counterpart in the Latin text */
 .diff { color: var(--diff); }
 .add { color: var(--add); }
+.note { color: var(--note); display: block; margin-top: 2px; font-size: .92em; }

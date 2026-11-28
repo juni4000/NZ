@@ -61,7 +61,8 @@ def chapter_path(lang, code, c):
 def fmt_verse(text):
     s = re.sub(r"\[([^\]]+)\]", r"<i>\1</i>", html.escape(text, quote=False))
     return s.replace("⟦", '<span class="diff">').replace("⟧", "</span>") \
-        .replace("⟪", '<span class="add">').replace("⟫", "</span>")  # SSR: divergences red, James-only text green
+        .replace("⟪", '<span class="add">').replace("⟫", "</span>") \
+        .replace("⟮", '<span class="note">').replace("⟯", "</span>")  # SSR: divergences red, James-only text green
 
 
 def write(path, content, binary=False):

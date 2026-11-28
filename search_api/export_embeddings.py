@@ -23,7 +23,7 @@ MODEL = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
 def plain(text):
-    return re.sub(r"[\[\]⟦⟧⟪⟫]", "", text)  # KJV marks supplied words with [ ]; ⟦ ⟧ = SSR divergences
+    return re.sub(r"[\[\]⟦⟧⟪⟫⟮⟯]", "", text)  # KJV marks supplied words with [ ]; ⟦ ⟧ = SSR divergences
 
 
 if __name__ == "__main__":
