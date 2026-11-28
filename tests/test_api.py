@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 
 DC_CODES = {"1ES", "TOB", "JDT", "WIS", "SIR", "BAR", "LJE", "1MA", "2MA", "3MA", "4ES", "ESG", "S3Y", "SUS", "BEL", "MAN", "PS2",
-            "4MA", "ENO", "JUB", "VIS", "SSJ", "DID", "BRN", "1CL", "2CL", "HER", "IRE"}  # everything after Revelation
+            "4MA", "ENO", "JUB", "VIS", "SSJ", "RIT", "DID", "BRN", "1CL", "2CL", "HER", "IRE"}  # everything after Revelation
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8811").rstrip("/")
 ORIGIN = "https://1bitclaw.com"
 failures = []
@@ -40,7 +40,7 @@ def refs(res):
 
 # health
 h, _, _ = get("/health")
-check(h.get("ok") and h["verses"] == {"ru": 31169 + 9740, "en": 31102 + 9261}, f"health: {h}")
+check(h.get("ok") and h["verses"] == {"ru": 31169 + 9970, "en": 31102 + 9491}, f"health: {h}")
 
 # semantic: the expected verse must be in the top 3
 GOLDEN = [
@@ -74,7 +74,8 @@ res, _, _ = get("/search", q="хлеб наш насущный", mode="text")
 # the Didache (8:2, Solovyov) has the same line
 check(refs(res) == [("MAT", 6, 11), ("LUK", 11, 3), ("DID", 8, 2)], f"text 'хлеб наш насущный': {refs(res)}")
 res, _, _ = get("/search", q='"in the beginning was the Word"', mode="text", lang="en")
-check(refs(res) == [("JHN", 1, 1)], f"text phrase en: {refs(res)}")
+# the Cathar Ritual (RIT 1:20) opens with the Prologue of John
+check(refs(res) == [("JHN", 1, 1), ("RIT", 1, 20)], f"text phrase en: {refs(res)}")
 res, _, _ = get("/search", q="лицом", mode="text")  # was broken by Latin 'o' in the source
 check(res["total"] >= 77, f"text 'лицом' found only {res['total']}")  # 77 by regex over the source
 res, _, _ = get("/search", q="щщзз", mode="text")

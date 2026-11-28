@@ -108,6 +108,7 @@ _RAW = [
     ("VIS", "VisIsa", "vision-of-isaiah", "Vision of Isaiah (Ascension of Isaiah 6-11)", "Vision Isa", "Видение Исайи (Вознесение Исайи 6–11), перевод проекта", "Вид Исайи", "visionofisaiah ascensionofisaiah visioisaiae вознесениеисайи видениеисаии видениеисайи"),
     ("SSJ", "SecSupper", "secret-supper", "Questions of John, Book of the Secret Supper, unofficial translation", "Questions of John", "Вопросы Иоанна, Книга Тайной вечери, неофициальный перевод", "Вопр Иоан", "interrogatioiohannis questionsofjohn secretsupper secretbookofjohn вопросыиоанна вопрошаниеиоанна тайнаякнигаиоанна тайнаявечеря"),
     ("SSR", "SecSupperDiff", "secret-supper-diff", "Questions of John, Russian text with divergences marked", "Questions of John diff", "Вопросы Иоанна, красным расхождения с латинским текстом, зелёным недостающее в русском, коричневым комментарии автора сайта", "Вопр Иоан расх.", "secretsupperdiff questionsofjohndiff вопросыиоаннарасхождения тайнаякнигаиоаннарасхождения"),
+    ("RIT", "CathRit", "cathar-ritual", "Cathar Ritual, Occitan ritual of Lyon, project translation", "Cathar Ritual", "Катарский ритуал, окситанский ритуал Лиона, перевод проекта", "Кат ритуал", "catharritual cathars ritual consolamentum катарскийритуал консоламентум ритуалкатаров"),
     # ── apostolic fathers ──
     ("DID", "Did", "didache", "Didache", "Did", "Дидахе", "Дид", "didache учениедвенадцатиапостолов дидахи"),
     ("BRN", "Barn", "barnabas", "Epistle of Barnabas", "Barn", "Послание Варнавы", "Варн", "barn barnabas варнавы варнава"),
@@ -158,7 +159,7 @@ RU_MISSING = {"ESG", "PS2", "1CL", "2CL", "HER", "IRE"}
 RU_ORDER = [c for c in [b["code"] for b in BOOKS[:39]] + RU_ORDER_NT + DC_CODES if c not in RU_MISSING]
 EN_ORDER = [b["code"] for b in BOOKS if b["code"] not in EN_MISSING]
 
-assert len(BOOKS) == 95 and sorted(RU_ORDER) == sorted(set(b["code"] for b in BOOKS) - RU_MISSING)
+assert len(BOOKS) == 96 and sorted(RU_ORDER) == sorted(set(b["code"] for b in BOOKS) - RU_MISSING)
 
 _alias_owner = {}
 for b in BOOKS:

@@ -33,7 +33,8 @@
         ] },
         { id: 'dc', groups: [
             ['grpDeutero', ['1ES', 'TOB', 'JDT', 'WIS', 'SIR', 'BAR', 'LJE', '1MA', '2MA', '3MA', '4ES', 'ESG', 'S3Y', 'SUS', 'BEL', 'MAN', 'PS2', '4MA']],
-            ['grpPseud', ['ENO', 'JUB', 'VIS', 'SSJ']],
+            ['grpPseud', ['ENO', 'JUB']],
+            ['grpCathar', ['VIS', 'SSJ', 'RIT']],
             ['grpFathers', ['DID', 'BRN', '1CL', '2CL', 'HER', 'IRE']],
         ] },
     ];
@@ -49,7 +50,7 @@
             scopeBooks: (n) => `${n} ${plural(n, 'книга', 'книги', 'книг')}`,
             grpLaw: 'Законоположительные', grpHist: 'Исторические', grpWisdom: 'Учительные', grpProph: 'Пророческие',
             grpGospels: 'Евангелия', grpActs: 'Деяния', grpEpistles: 'Послания', grpRev: 'Откровение',
-            grpDeutero: 'Второканонические', grpPseud: 'Псевдоэпиграфы', grpFathers: 'Ранние отцы Церкви',
+            grpDeutero: 'Второканонические', grpPseud: 'Псевдоэпиграфы', grpCathar: 'Катарские и богомильские тексты', grpFathers: 'Ранние отцы Церкви',
             numDiffers: '— нумерация стихов в переводах различается —',
             zoomHint: 'Сведите пальцы — мельче, до двух колонок',
             searching: 'Поиск…', notFound: 'Ничего не найдено',
@@ -80,7 +81,7 @@
             scopeBooks: (n) => `${n} book${n === 1 ? '' : 's'}`,
             grpLaw: 'Law', grpHist: 'History', grpWisdom: 'Wisdom & poetry', grpProph: 'Prophets',
             grpGospels: 'Gospels', grpActs: 'Acts', grpEpistles: 'Epistles', grpRev: 'Revelation',
-            grpDeutero: 'Deuterocanon', grpPseud: 'Pseudepigrapha', grpFathers: 'Early Church Fathers',
+            grpDeutero: 'Deuterocanon', grpPseud: 'Pseudepigrapha', grpCathar: 'Cathar & Bogomil texts', grpFathers: 'Early Church Fathers',
             numDiffers: '— verse numbering differs between the translations —',
             zoomHint: 'Pinch in to shrink the text, down to two columns',
             searching: 'Searching…', notFound: 'No results',

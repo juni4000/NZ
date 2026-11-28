@@ -467,6 +467,7 @@ def main():
         "BRN": by_sentence(parse_ru_paragraphs(ru["BRN"], r"==\s*(\d+)\s*==")),
         **parse_ru_daniel(ru["DAN"]),
     }
+    parsed["RIT"] = read_tsv3("cathar_ritual_ru.tsv")  # my translation, see README
     parsed["VIS"] = read_tsv3("vision_isaiah_ru.tsv")  # my translation of Charles (1919)
     parsed["SSJ"] = read_tsv("secret_supper_ru.tsv")
     parsed["SSR"] = read_tsv("secret_supper_ru_diff.tsv")  # same text, ⟦divergences from James⟧
@@ -499,6 +500,8 @@ def main():
     ire = cached("newadvent_irenaeus_ah_1_29.html", lambda: curl(["https://www.newadvent.org/fathers/0103129.htm"]), offline)
     for c, v, t in parse_irenaeus(ire):
         en_rows.append(f"IRE {c}:{v} {t}")
+    for c, v, t in read_tsv3("cathar_ritual_en.tsv"):
+        en_rows.append(f"RIT {c}:{v} {t}")
     for c, v, t in read_tsv3("vision_isaiah_en.tsv"):
         en_rows.append(f"VIS {c}:{v} {t}")
     for c, v, t in read_tsv("secret_supper_en.tsv"):
