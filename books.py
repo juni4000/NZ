@@ -105,8 +105,8 @@ _RAW = [
     # ── pseudepigrapha ──
     ("ENO", "1En", "1-enoch", "1 Enoch", "1 En", "Книга Еноха", "Ен", "eno enoch 1enoch 1en енох еноха книгаеноха"),
     ("JUB", "Jub", "jubilees", "Jubilees", "Jub", "Книга Юбилеев", "Юб", "jubilees littlegenesis юбилеев юбилеи малоебытие"),
-    ("SSJ", "SecSupper", "secret-supper", "Secret Supper, Questions of John, unofficial translation", "Secret Supper", "Тайная книга Иоанна, Вопросы Иоанна, неофициальный перевод", "Тайн кн Иоан", "secretsupper interrogatioiohannis questionsofjohn secretbookofjohn тайнаякнигаиоанна тайнаявечеря вопросыиоанна"),
-    ("SSR", "SecSupperDiff", "secret-supper-diff", "Secret Supper, Russian text with divergences marked", "Secret Supper diff", "Тайная книга Иоанна, красным расхождения с латинским текстом, зелёным недостающее в русском, коричневым комментарии автора сайта", "Тайн кн Иоан расх.", "secretsupperdiff тайнаякнигаиоаннарасхождения"),
+    ("SSJ", "SecSupper", "secret-supper", "Questions of John, Book of the Secret Supper, unofficial translation", "Questions of John", "Вопросы Иоанна, Книга Тайной вечери, неофициальный перевод", "Вопр Иоан", "interrogatioiohannis questionsofjohn secretsupper secretbookofjohn вопросыиоанна вопрошаниеиоанна тайнаякнигаиоанна тайнаявечеря"),
+    ("SSR", "SecSupperDiff", "secret-supper-diff", "Questions of John, Russian text with divergences marked", "Questions of John diff", "Вопросы Иоанна, красным расхождения с латинским текстом, зелёным недостающее в русском, коричневым комментарии автора сайта", "Вопр Иоан расх.", "secretsupperdiff questionsofjohndiff вопросыиоаннарасхождения тайнаякнигаиоаннарасхождения"),
     # ── apostolic fathers ──
     ("DID", "Did", "didache", "Didache", "Did", "Дидахе", "Дид", "didache учениедвенадцатиапостолов дидахи"),
     ("BRN", "Barn", "barnabas", "Epistle of Barnabas", "Barn", "Послание Варнавы", "Варн", "barn barnabas варнавы варнава"),
